@@ -4,6 +4,7 @@ import { MAX_CONSECUTIVE_DRAWS, type GameView } from "@word-battle/shared";
 import { Button } from "../../components/Button";
 import { ManuscriptCell } from "../../components/ManuscriptCell";
 import { Panel } from "../../components/Panel";
+import { ExampleWords } from "./ExampleWords";
 
 interface Props {
   game: GameView;
@@ -75,6 +76,10 @@ export function FinalResult({
       </h2>
 
       <p className="text-sm text-ink/80">{reason}</p>
+
+      {final.reason === "CONSECUTIVE_DRAWS" && game.lastResult?.outcome === "DRAW" && (
+        <ExampleWords words={game.lastResult.exampleWords} />
+      )}
 
       <dl className="grid w-full grid-cols-2 gap-3">
         {scoreRows.map(([playerId, score]) => (

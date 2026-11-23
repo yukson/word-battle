@@ -33,3 +33,6 @@ npm run dev                                               # 서버 3001 + 화면
 - 한국어: [국립국어원 우리말샘](https://opendict.korean.go.kr/) — [CC BY-SA 2.0 KR](https://creativecommons.org/licenses/by-sa/2.0/kr/)
   - 저장소에 포함된 사전 파일은 우리말샘 데이터를 가공한 것으로, 같은 CC BY-SA 2.0 KR 조건을 따릅니다.
 - 영어: [Princeton WordNet](https://wordnet.princeton.edu/) — WordNet License
+- 무승부 예시 단어의 사용 빈도: [FrequencyWords](https://github.com/hermitdave/FrequencyWords) (OpenSubtitles 2018) — [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+  - 정답 판정에는 쓰지 않고, 무승부 라운드에서 자주 쓰는 단어부터 예시로 보여 주는 데만 씁니다.
+  - 이미 만든 사전 파일에 빈도 순위만 다시 넣으려면 `npm run rank:dict` 를 실행합니다. (`npm run build:dict` 는 자동으로 넣습니다.)

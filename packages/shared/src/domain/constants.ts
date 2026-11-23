@@ -39,3 +39,6 @@ export const MAX_VOID_RESTARTS = 10;
 
 /** 연결이 끊긴 플레이어를 기다리는 시간 (기획서 §5.2). 지나면 나간 것으로 처리한다. */
 export const RECONNECT_WAIT_MS = 30_000;
+
+/** 무승부 라운드 결과에서 보여 주는 정답 예시 단어 수 */
+export const DRAW_EXAMPLE_WORD_COUNT = 3;

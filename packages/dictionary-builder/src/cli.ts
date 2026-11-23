@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { applyBundledFrequencyRanks } from "./frequency";
 import { urimalsaemBatch } from "./sources/urimalsaem";
 import { wordNetBatch } from "./sources/wordnet";
 import type { WordBatch } from "./types";
@@ -64,6 +65,7 @@ function main(): void {
   const startedAt = Date.now();
   try {
     const stats = writeDictionary(tempPath, batches, new Date());
+    const frequencyStats = applyBundledFrequencyRanks(tempPath);
     rmSync(outPath, { force: true });
     renameSync(tempPath, outPath);
 
@@ -73,6 +75,9 @@ function main(): void {
         `  [${stat.language}] ${stat.source}: 읽음 ${stat.read}, 저장 ${stat.inserted}, ` +
           `형식 제외 ${stat.skippedInvalid}, 한 글자 제외 ${stat.skippedTooShort}, 중복 ${stat.duplicates}`,
       );
+    }
+    for (const stat of frequencyStats) {
+      console.log(`  [${stat.language}] 사용 빈도 순위: 목록 ${stat.listed}개 중 사전 단어 ${stat.matched}개에 적용`);
     }
   } catch (err) {
     if (existsSync(tempPath)) rmSync(tempPath, { force: true });

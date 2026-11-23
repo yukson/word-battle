@@ -75,6 +75,27 @@ export function HomeScreen({ notice, onCreate, onJoin }: Props) {
             Princeton WordNet
           </a>
         </p>
+        <p>
+          예시 단어 빈도:{" "}
+          <a
+            href="https://github.com/hermitdave/FrequencyWords"
+            target="_blank"
+            rel="noreferrer"
+            className="underline underline-offset-2 hover:text-white"
+          >
+            FrequencyWords
+          </a>{" "}
+          (
+          <a
+            href="https://creativecommons.org/licenses/by-sa/4.0/"
+            target="_blank"
+            rel="noreferrer"
+            className="underline underline-offset-2 hover:text-white"
+          >
+            CC BY-SA 4.0
+          </a>
+          )
+        </p>
       </footer>
     </ScreenLayout>
   );

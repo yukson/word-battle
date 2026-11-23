@@ -22,7 +22,7 @@ const NORMALIZE_MODE: Record<Language, GameMode> = {
   ko: "KO_CONSONANT",
 };
 
-export const SCHEMA_VERSION = "1";
+export const SCHEMA_VERSION = "2";
 
 const SCHEMA = `
   CREATE TABLE meta (
@@ -46,6 +46,8 @@ const SCHEMA = `
     lang      TEXT NOT NULL CHECK (lang IN ('en', 'ko')),
     word_key  TEXT NOT NULL,
     source_id INTEGER NOT NULL REFERENCES dict_source(id),
+    -- 사용 빈도 순위(1이 가장 자주 쓰임). 빈도 목록에 없는 단어는 NULL. 무승부 예시 고르기에만 쓴다.
+    freq_rank INTEGER,
     UNIQUE (lang, word_key)
   );
 

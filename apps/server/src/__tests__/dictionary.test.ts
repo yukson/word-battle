@@ -14,7 +14,11 @@ const log = createLogger({ nodeEnv: "test", logLevel: "silent" });
 let dir: string;
 
 /** 빌더와 같은 스키마로 작은 사전 파일을 만든다. */
-function makeDictionary(path: string, rows: { lang: "en" | "ko"; key: string; combos: [string, string, string][] }[]): void {
+function makeDictionary(
+  path: string,
+  rows: { lang: "en" | "ko"; key: string; combos: [string, string, string][]; rank?: number }[],
+  { withRank = false }: { withRank?: boolean } = {},
+): void {
   const db = new DatabaseSync(path);
   db.exec(`
     CREATE TABLE dict_source (id INTEGER PRIMARY KEY, name TEXT, lang TEXT, url TEXT, license TEXT, version TEXT, fetched_at TEXT, note TEXT);
@@ -22,10 +26,14 @@ function makeDictionary(path: string, rows: { lang: "en" | "ko"; key: string; co
     CREATE TABLE word_combo (mode TEXT, front TEXT, back TEXT, word_id INTEGER, PRIMARY KEY (mode, front, back, word_id)) WITHOUT ROWID;
     INSERT INTO dict_source VALUES (1, '테스트', 'en', 'https://example.com', 'MIT', '1', '2026-11-23', '');
   `);
-  const insertWord = db.prepare("INSERT INTO word (lang, word_key, source_id) VALUES (?, ?, 1)");
+  if (withRank) db.exec("ALTER TABLE word ADD COLUMN freq_rank INTEGER");
+  const insertWord = withRank
+    ? db.prepare("INSERT INTO word (lang, word_key, source_id, freq_rank) VALUES (?, ?, 1, ?)")
+    : db.prepare("INSERT INTO word (lang, word_key, source_id) VALUES (?, ?, 1)");
   const insertCombo = db.prepare("INSERT INTO word_combo VALUES (?, ?, ?, ?)");
   for (const row of rows) {
-    const id = Number(insertWord.run(row.lang, row.key).lastInsertRowid);
+    const params: (string | number | null)[] = withRank ? [row.lang, row.key, row.rank ?? null] : [row.lang, row.key];
+    const id = Number(insertWord.run(...params).lastInsertRowid);
     for (const [mode, front, back] of row.combos) insertCombo.run(mode, front, back, id);
   }
   db.close();
@@ -55,6 +63,38 @@ describe("SqliteDictionary", () => {
       expect(dictionary.wordsFor("KO_VOWEL", "ㅣ", "ㅏ")).toEqual(["김밥"]);
       expect(dictionary.wordsFor("EN", "Z", "Q")).toEqual([]);
       expect(dictionary.wordCount("en")).toBe(1);
+    } finally {
+      dictionary.close();
+    }
+  });
+});
+
+describe("SqliteDictionary.wordsByFrequency", () => {
+  const rows = [
+    { lang: "en" as const, key: "BUSHWHACK", rank: 900, combos: [["EN", "B", "K"]] as [string, string, string][] },
+    { lang: "en" as const, key: "BK", combos: [["EN", "B", "K"]] as [string, string, string][] },
+    { lang: "en" as const, key: "BOCK", combos: [["EN", "B", "K"]] as [string, string, string][] },
+    { lang: "en" as const, key: "BOOK", rank: 120, combos: [["EN", "B", "K"]] as [string, string, string][] },
+    { lang: "en" as const, key: "BACK", rank: 40, combos: [["EN", "B", "K"]] as [string, string, string][] },
+  ];
+
+  it("빈도 순위가 있는 단어를 먼저, 나머지는 짧은 순·가나다순으로 돌려준다", () => {
+    const path = join(dir, "ranked.sqlite");
+    makeDictionary(path, rows, { withRank: true });
+    const dictionary = new SqliteDictionary(path);
+    try {
+      expect(dictionary.wordsByFrequency("EN", "B", "K")).toEqual(["BACK", "BOOK", "BUSHWHACK", "BK", "BOCK"]);
+    } finally {
+      dictionary.close();
+    }
+  });
+
+  it("빈도 열이 없는 예전 사전 파일은 짧은 순·가나다순으로 돌려준다", () => {
+    const path = join(dir, "legacy.sqlite");
+    makeDictionary(path, rows);
+    const dictionary = new SqliteDictionary(path);
+    try {
+      expect(dictionary.wordsByFrequency("EN", "B", "K")).toEqual(["BK", "BACK", "BOCK", "BOOK", "BUSHWHACK"]);
     } finally {
       dictionary.close();
     }

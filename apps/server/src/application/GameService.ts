@@ -1,6 +1,7 @@
 // apps/server/src/application/GameService.ts
 
 import {
+  DRAW_EXAMPLE_WORD_COUNT,
   ERROR_CODES,
   LETTER_PHASE_MS,
   MAX_CONSECUTIVE_DRAWS,
@@ -347,6 +348,7 @@ export class GameService {
       word,
       frontLetter: round.letters?.front ?? null,
       backLetter: round.letters?.back ?? null,
+      exampleWords: outcome === "DRAW" ? this.pickExampleWords(room, game) : [],
     });
 
     if (outcome === "WIN" && winnerPlayerId && word) {
@@ -422,6 +424,28 @@ export class GameService {
   /** 이번 게임에서 아직 정답으로 쓰이지 않은 단어가 하나라도 있는 조합인지 */
   private hasAvailableWord(room: Room, game: Game, front: string, back: string): boolean {
     return this.deps.dictionary.wordsFor(room.mode, front, back).some((key) => !game.usedWordKeys.has(key));
+  }
+
+  /**
+   * 무승부 라운드에서 보여 줄 정답 예시를 고른다.
+   * 자주 쓰는 단어부터 고르고, 이번 게임에서 이미 정답으로 쓰인 단어는 뺀다.
+   */
+  private pickExampleWords(room: Room, game: Game): string[] {
+    const letters = game.round.letters;
+    if (!letters) return [];
+    try {
+      const examples: string[] = [];
+      for (const key of this.deps.dictionary.wordsByFrequency(room.mode, letters.front, letters.back)) {
+        if (game.usedWordKeys.has(key)) continue;
+        examples.push(key);
+        if (examples.length >= DRAW_EXAMPLE_WORD_COUNT) break;
+      }
+      return examples;
+    } catch (err) {
+      // 예시는 부가 정보라서 사전 조회가 실패해도 라운드 진행은 막지 않는다.
+      this.deps.reportError(err, "pickExampleWords");
+      return [];
+    }
   }
 
   private leaderOf(game: Game): string | null {

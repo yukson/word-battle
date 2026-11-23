@@ -54,6 +54,8 @@ export interface RoundResultView {
   word: string | null;
   frontLetter: string | null;
   backLetter: string | null;
+  /** 아무도 맞히지 못한 라운드(DRAW)에서 보여 주는 정답 예시. 그 밖의 결과에서는 빈 배열이다. */
+  exampleWords: string[];
 }
 
 /** 누군가 연결이 끊겨 게임이 멈춘 상태 (기획서 §5.2) */

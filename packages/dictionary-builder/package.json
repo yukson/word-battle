@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build:dict": "tsx src/cli.ts",
+    "rank:dict": "tsx src/rankCli.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },

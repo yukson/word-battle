@@ -19,6 +19,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "build:dict": "npm run build:dict -w @word-battle/dictionary-builder --",
+    "rank:dict": "npm run rank:dict -w @word-battle/dictionary-builder --",
     "start": "npm run start -w @word-battle/server"
   },
   "devDependencies": {

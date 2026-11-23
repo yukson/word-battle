@@ -11,4 +11,9 @@ export interface Dictionary {
   has(mode: GameMode, wordKey: string): boolean;
   /** 앞·뒤 글자 조건에 맞는 표제어 목록 (조합 인덱스, 기획서 §11.3) */
   wordsFor(mode: GameMode, front: string, back: string): readonly string[];
+  /**
+   * 앞·뒤 글자 조건에 맞는 표제어를 자주 쓰는 순서로 돌려준다 (무승부 예시용).
+   * 빈도 정보가 있는 단어가 먼저(순위 오름차순), 없는 단어는 그 뒤에 짧은 순·가나다순으로 온다.
+   */
+  wordsByFrequency(mode: GameMode, front: string, back: string): readonly string[];
 }

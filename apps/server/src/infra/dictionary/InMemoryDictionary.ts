@@ -8,6 +8,8 @@ export interface WordSource {
   en: readonly string[];
   /** 한글 단어 (자음 모드와 모음 모드가 함께 쓴다) */
   ko: readonly string[];
+  /** 자주 쓰는 순서로 나열한 단어 (선택). 여기 있는 단어가 무승부 예시에서 먼저 나온다. */
+  frequent?: { en?: readonly string[]; ko?: readonly string[] };
 }
 
 type Language = "en" | "ko";
@@ -24,8 +26,11 @@ const EMPTY: readonly string[] = [];
 export class InMemoryDictionary implements Dictionary {
   private readonly words: Record<Language, Set<string>> = { en: new Set(), ko: new Set() };
   private readonly combos = new Map<string, string[]>();
+  private readonly ranks: Record<Language, Map<string, number>> = { en: new Map(), ko: new Map() };
 
   constructor(source: WordSource) {
+    this.loadRanks("EN", source.frequent?.en ?? []);
+    this.loadRanks("KO_CONSONANT", source.frequent?.ko ?? []);
     this.load("EN", source.en);
     this.load("KO_CONSONANT", source.ko);
     this.load("KO_VOWEL", source.ko);
@@ -39,9 +44,27 @@ export class InMemoryDictionary implements Dictionary {
     return this.combos.get(comboKey(mode, front, back)) ?? EMPTY;
   }
 
+  wordsByFrequency(mode: GameMode, front: string, back: string): readonly string[] {
+    const ranks = this.ranks[LANGUAGE_OF[mode]];
+    return [...this.wordsFor(mode, front, back)].sort((a, b) => {
+      const ra = ranks.get(a) ?? Number.POSITIVE_INFINITY;
+      const rb = ranks.get(b) ?? Number.POSITIVE_INFINITY;
+      if (ra !== rb) return ra - rb;
+      return wordLength(a) - wordLength(b) || (a < b ? -1 : a > b ? 1 : 0);
+    });
+  }
+
   /** 모드별 표제어 수 (로그·테스트 확인용) */
   size(mode: GameMode): number {
     return this.words[LANGUAGE_OF[mode]].size;
+  }
+
+  private loadRanks(mode: GameMode, frequent: readonly string[]): void {
+    const ranks = this.ranks[LANGUAGE_OF[mode]];
+    frequent.forEach((entry, index) => {
+      const normalized = normalizeWord(mode, entry);
+      if (normalized.ok && !ranks.has(normalized.key)) ranks.set(normalized.key, index + 1);
+    });
   }
 
   private load(mode: GameMode, raw: readonly string[]): void {

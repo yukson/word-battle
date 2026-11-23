@@ -19,4 +19,8 @@ export class LanguageRoutedDictionary implements Dictionary {
   wordsFor(mode: GameMode, front: string, back: string): readonly string[] {
     return this.byLanguage[LANGUAGE_OF_MODE[mode]].wordsFor(mode, front, back);
   }
+
+  wordsByFrequency(mode: GameMode, front: string, back: string): readonly string[] {
+    return this.byLanguage[LANGUAGE_OF_MODE[mode]].wordsByFrequency(mode, front, back);
+  }
 }

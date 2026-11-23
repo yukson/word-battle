@@ -29,6 +29,7 @@ export class SqliteDictionary implements Dictionary {
   private readonly db: DatabaseSync;
   private readonly hasStatement: StatementSync;
   private readonly wordsForStatement: StatementSync;
+  private readonly wordsByFrequencyStatement: StatementSync;
 
   constructor(path: string) {
     this.db = new DatabaseSync(path, { readOnly: true });
@@ -38,6 +39,17 @@ export class SqliteDictionary implements Dictionary {
          FROM word_combo c JOIN word w ON w.id = c.word_id
         WHERE c.mode = ? AND c.front = ? AND c.back = ?`,
     );
+    // 빈도 순위 열이 없는 예전 사전 파일이면 길이·가나다순으로만 정렬한다.
+    const hasRank = this.db
+      .prepare("PRAGMA table_info(word)")
+      .all()
+      .some((row) => row.name === "freq_rank");
+    this.wordsByFrequencyStatement = this.db.prepare(
+      `SELECT w.word_key AS word_key
+         FROM word_combo c JOIN word w ON w.id = c.word_id
+        WHERE c.mode = ? AND c.front = ? AND c.back = ?
+        ORDER BY ${hasRank ? "w.freq_rank IS NULL, w.freq_rank," : ""} length(w.word_key), w.word_key`,
+    );
   }
 
   has(mode: GameMode, wordKey: string): boolean {
@@ -46,6 +58,10 @@ export class SqliteDictionary implements Dictionary {
 
   wordsFor(mode: GameMode, front: string, back: string): readonly string[] {
     return this.wordsForStatement.all(mode, front, back).map((row) => String(row.word_key));
+  }
+
+  wordsByFrequency(mode: GameMode, front: string, back: string): readonly string[] {
+    return this.wordsByFrequencyStatement.all(mode, front, back).map((row) => String(row.word_key));
   }
 
   wordCount(language: DictionaryLanguage): number {

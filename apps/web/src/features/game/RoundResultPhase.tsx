@@ -4,6 +4,7 @@ import { MAX_CONSECUTIVE_DRAWS, RESULT_PHASE_MS, type GameView } from "@word-bat
 import { ManuscriptCell } from "../../components/ManuscriptCell";
 import { Panel } from "../../components/Panel";
 import { CountdownBar } from "./CountdownBar";
+import { ExampleWords } from "./ExampleWords";
 
 interface Props {
   game: GameView;
@@ -62,6 +63,8 @@ export function RoundResultPhase({ game, myPlayerId, nameOf, remainingMs }: Prop
           앞 글자 {result.frontLetter}, 뒤 글자 {result.backLetter}
         </p>
       )}
+
+      {result.outcome === "DRAW" && <ExampleWords words={result.exampleWords} />}
 
       <CountdownBar remainingMs={remainingMs} totalMs={RESULT_PHASE_MS} label="다음 라운드까지" />
     </Panel>

@@ -75,8 +75,9 @@ function setup(mode: GameMode = "EN", targetScore = 5): void {
   games = new GameService({
     store,
     dictionary: new InMemoryDictionary({
-      en: ["BOOK", "BANK", "BACK", "CAT", "COAT", "DOG", "A"],
+      en: ["BOOK", "BANK", "BACK", "BUSHWHACK", "CAT", "COAT", "DOG", "A"],
       ko: ["김밥", "가방", "국밥", "나무", "가구", "상추"],
+      frequent: { en: ["BACK", "BUSHWHACK", "BOOK"] },
     }),
     scheduler: systemScheduler,
     random,
@@ -307,6 +308,24 @@ describe("단어 대결", () => {
     expect(draw.lastResult?.outcome).toBe("DRAW");
     expect(draw.scores).toEqual({ host: 0, guest: 0 });
     expect(draw.consecutiveDraws).toBe(1);
+  });
+
+  it("무승부면 자주 쓰는 단어부터 정답 예시 3개를 보여 준다", () => {
+    vi.advanceTimersByTime(wordMs);
+    expect(view(GUEST).lastResult?.exampleWords).toEqual(["BACK", "BUSHWHACK", "BOOK"]);
+  });
+
+  it("정답이 나온 라운드에는 예시를 보내지 않는다", () => {
+    expect(submitWord(HOST, "BOOK").lastResult?.exampleWords).toEqual([]);
+  });
+
+  it("예시에서 이미 정답으로 쓰인 단어는 뺀다", () => {
+    submitWord(HOST, "BOOK");
+    vi.advanceTimersByTime(resultMs);
+    playLetters("B", "K");
+    vi.advanceTimersByTime(wordMs);
+    // 빈도 목록에 없는 BANK 는 빈도 순위가 있는 단어 뒤에 온다.
+    expect(view(HOST).lastResult?.exampleWords).toEqual(["BACK", "BUSHWHACK", "BANK"]);
   });
 
   it("결과를 5초 보여 준 뒤 역할을 바꿔 다음 라운드를 시작한다", () => {
