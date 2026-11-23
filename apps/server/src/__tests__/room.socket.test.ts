@@ -124,6 +124,7 @@ describe("방 생성", () => {
       await host.request<RoomEntryResult>("room:create", { nickname: "방장", mode: "EN" }),
     );
     expect(result.room.targetScore).toBe(5);
+    expect(result.room.hintEnabled).toBe(false);
   });
 
   it("잘못된 닉네임은 INVALID_PAYLOAD 와 field=nickname 으로 거부한다", async () => {

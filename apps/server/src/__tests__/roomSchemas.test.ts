@@ -86,6 +86,12 @@ describe("createRoomSchema", () => {
     expect(createRoomSchema.safeParse({ ...base, targetScore: 5.5 }).success).toBe(false);
   });
 
+  it("hintEnabled 를 생략하면 힌트를 끈 방으로 만들고, 불리언이 아니면 거부한다", () => {
+    expect(createRoomSchema.parse(base).hintEnabled).toBe(false);
+    expect(createRoomSchema.parse({ ...base, hintEnabled: true }).hintEnabled).toBe(true);
+    expect(createRoomSchema.safeParse({ ...base, hintEnabled: "yes" }).success).toBe(false);
+  });
+
   it("허용되지 않은 모드는 거부한다", () => {
     expect(createRoomSchema.safeParse({ ...base, mode: "JP" }).success).toBe(false);
   });

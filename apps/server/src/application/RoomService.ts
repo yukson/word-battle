@@ -65,6 +65,7 @@ export class RoomService {
       roomCode,
       mode: input.mode,
       targetScore: input.targetScore,
+      hintEnabled: input.hintEnabled,
       host,
     });
     this.store.save(room);

@@ -55,6 +55,8 @@ export const createRoomSchema = z.object({
   nickname: nicknameSchema,
   mode: z.enum(GAME_MODES),
   targetScore: z.number().int().min(TARGET_SCORE_MIN).max(TARGET_SCORE_MAX).default(TARGET_SCORE_DEFAULT),
+  /** 자주 쓰는 단어가 없는 조합에서 15초 뒤 정답을 회색으로 보여 줄지. 기본은 끔. */
+  hintEnabled: z.boolean().default(false),
 });
 
 export const joinRoomSchema = z.object({
@@ -96,6 +98,8 @@ export interface RoomSnapshot {
   version: number;
   mode: GameMode;
   targetScore: number;
+  /** 15초 정답 힌트를 쓰는 방인지 (방을 만들 때 정하고 바꿀 수 없다) */
+  hintEnabled: boolean;
   status: RoomStatus;
   players: PlayerView[];
   /** 방장이 게임을 시작할 수 있는 상태인지 (서버가 계산한다) */

@@ -486,11 +486,11 @@ export class GameService {
 
   /**
    * 아직 정답으로 쓰이지 않은 단어 중 자주 쓰는 단어(빈도 목록에 있는 단어)가 하나도 없는 조합이면
-   * 15초 뒤 보여 줄 힌트 단어를 고른다. 자주 쓰는 단어가 있으면 힌트 없이 진행한다.
+   * 15초 뒤 보여 줄 힌트 단어를 고른다. 자주 쓰는 단어가 있거나 힌트를 끈 방이면 힌트 없이 진행한다.
    */
   private pickHint(room: Room, game: Game): Round["hint"] {
     const letters = game.round.letters;
-    if (!letters) return null;
+    if (!room.hintEnabled || !letters) return null;
     try {
       const available = this.deps.dictionary
         .wordsByFrequency(room.mode, letters.front, letters.back)

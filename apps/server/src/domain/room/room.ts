@@ -30,6 +30,8 @@ export interface Room {
   hostPlayerId: string;
   mode: GameMode;
   targetScore: number;
+  /** 15초 정답 힌트 사용 여부 */
+  hintEnabled: boolean;
   status: RoomStatus;
   /** 항상 방장이 첫 번째, 게스트가 있으면 두 번째 */
   players: Player[];
@@ -43,6 +45,7 @@ export function createRoom(args: {
   roomCode: string;
   mode: GameMode;
   targetScore: number;
+  hintEnabled: boolean;
   host: Player;
 }): Room {
   return {
@@ -50,6 +53,7 @@ export function createRoom(args: {
     hostPlayerId: args.host.playerId,
     mode: args.mode,
     targetScore: args.targetScore,
+    hintEnabled: args.hintEnabled,
     status: "WAITING",
     players: [args.host],
     version: 1,
@@ -140,6 +144,7 @@ export function toSnapshot(room: Room): RoomSnapshot {
     version: room.version,
     mode: room.mode,
     targetScore: room.targetScore,
+    hintEnabled: room.hintEnabled,
     status: room.status,
     players: room.players.map((player) => ({
       playerId: player.playerId,

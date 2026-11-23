@@ -34,6 +34,7 @@ export function CreateRoomScreen({ connected, onBack, onSubmit }: Props) {
   const [nickname, setNickname] = useState("");
   const [mode, setMode] = useState<GameMode | null>(null);
   const [targetScore, setTargetScore] = useState(TARGET_SCORE_DEFAULT);
+  const [hintEnabled, setHintEnabled] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
   const [pending, setPending] = useState(false);
 
@@ -51,7 +52,7 @@ export function CreateRoomScreen({ connected, onBack, onSubmit }: Props) {
     if (pending) return;
 
     // 서버와 같은 공용 스키마로 먼저 확인한다. 최종 판단은 서버가 한다.
-    const draft = { nickname, mode: mode ?? undefined, targetScore };
+    const draft = { nickname, mode: mode ?? undefined, targetScore, hintEnabled };
     const checked = createRoomSchema.safeParse(draft);
     if (!checked.success) {
       setErrors(issuesToFormErrors(checked.error.issues));
@@ -157,6 +158,27 @@ export function CreateRoomScreen({ connected, onBack, onSubmit }: Props) {
               {errors.targetScore ?? `${TARGET_SCORE_MIN}~${TARGET_SCORE_MAX}점 중에서 골라요. 이 점수에 먼저 도달하면 이겨요.`}
             </p>
           </fieldset>
+
+          <div>
+            <label className="flex cursor-pointer items-center justify-between gap-4">
+              <span className="text-sm font-bold">정답 힌트</span>
+              <input
+                type="checkbox"
+                role="switch"
+                checked={hintEnabled}
+                onChange={(event) => setHintEnabled(event.target.checked)}
+                aria-describedby="hint-help"
+                className="peer sr-only"
+              />
+              <span
+                aria-hidden="true"
+                className="relative h-8 w-14 shrink-0 rounded-full border-2 border-ink bg-white transition-colors peer-checked:bg-cobalt peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cobalt after:absolute after:top-0.5 after:left-0.5 after:size-6 after:rounded-full after:border-2 after:border-ink after:bg-paper after:transition-transform peer-checked:after:translate-x-6"
+              />
+            </label>
+            <p id="hint-help" className="mt-1.5 text-sm text-ink/70">
+              흔한 단어가 없는 글자가 나오면 15초 뒤 정답 하나를 흐리게 보여 줘요.
+            </p>
+          </div>
 
           {errors.form && (
             <p role="alert" className="text-sm font-semibold text-danger">

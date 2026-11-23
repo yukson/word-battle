@@ -66,7 +66,7 @@ let games: GameService;
 let random: QueueRandom;
 let changes: number;
 
-function setup(mode: GameMode = "EN", targetScore = 5): void {
+function setup(mode: GameMode = "EN", targetScore = 5, hintEnabled = false): void {
   store = new InMemoryRoomStore();
   random = new QueueRandom();
   changes = 0;
@@ -90,7 +90,7 @@ function setup(mode: GameMode = "EN", targetScore = 5): void {
       throw err;
     },
   });
-  rooms.createRoom({ nickname: "방장", mode, targetScore });
+  rooms.createRoom({ nickname: "방장", mode, targetScore, hintEnabled });
   rooms.joinRoom({ roomCode: "ROOM01", nickname: "손님" });
   rooms.setGuestReady(GUEST, true);
 }
@@ -369,7 +369,16 @@ describe("단어 대결", () => {
 
 describe("힌트", () => {
   beforeEach(() => {
+    setup("EN", 5, true);
     games.startGame(HOST);
+  });
+
+  it("힌트를 끈 방에서는 자주 쓰는 단어가 없는 조합이어도 힌트가 없다", () => {
+    setup("EN", 5, false);
+    games.startGame(HOST);
+    playLetters("C", "T");
+    vi.advanceTimersByTime(hintAfterMs + 1000);
+    expect(view(HOST).hintWord).toBeNull();
   });
 
   it("자주 쓰는 단어가 있는 조합이면 15초가 지나도 힌트가 없다", () => {

@@ -115,6 +115,10 @@ export function LobbyScreen({ room, myPlayerId, connected, onReady, onLeave, onS
             <dt className="text-ink/70">목표 점수</dt>
             <dd className="text-base font-extrabold">{room.targetScore}점</dd>
           </div>
+          <div>
+            <dt className="text-ink/70">정답 힌트</dt>
+            <dd className="text-base font-extrabold">{room.hintEnabled ? "켜짐" : "꺼짐"}</dd>
+          </div>
         </dl>
 
         <div className="flex flex-col gap-2">

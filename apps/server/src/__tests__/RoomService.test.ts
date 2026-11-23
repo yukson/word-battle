@@ -39,7 +39,7 @@ beforeEach(() => {
   service = new RoomService(store, sequentialIds(["AAAAAA", "BBBBBB", "CCCCCC"]));
 });
 
-const hostInput = { nickname: "방장", mode: "EN", targetScore: 5 } as const;
+const hostInput = { nickname: "방장", mode: "EN", targetScore: 5, hintEnabled: false } as const;
 
 describe("방 생성", () => {
   it("방장이 포함된 대기 중인 방을 만든다", () => {

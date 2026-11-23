@@ -103,7 +103,7 @@ beforeEach(() => {
     },
   });
 
-  const host = rooms.createRoom({ nickname: "방장", mode: "EN", targetScore: 5 });
+  const host = rooms.createRoom({ nickname: "방장", mode: "EN", targetScore: 5, hintEnabled: false });
   const guest = rooms.joinRoom({ roomCode: "ROOM01", nickname: "손님" });
   tokens = { host: host.reconnectToken, guest: guest.reconnectToken };
   rooms.setGuestReady(GUEST, true);
