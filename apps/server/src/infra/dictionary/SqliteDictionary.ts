@@ -2,7 +2,7 @@
 
 import { DatabaseSync, type StatementSync } from "node:sqlite";
 import type { GameMode } from "@word-battle/shared";
-import type { Dictionary } from "../../domain/dictionary/Dictionary";
+import type { Dictionary, RankedWord } from "../../domain/dictionary/Dictionary";
 
 export type DictionaryLanguage = "en" | "ko";
 
@@ -45,7 +45,7 @@ export class SqliteDictionary implements Dictionary {
       .all()
       .some((row) => row.name === "freq_rank");
     this.wordsByFrequencyStatement = this.db.prepare(
-      `SELECT w.word_key AS word_key
+      `SELECT w.word_key AS word_key, ${hasRank ? "w.freq_rank" : "NULL"} AS freq_rank
          FROM word_combo c JOIN word w ON w.id = c.word_id
         WHERE c.mode = ? AND c.front = ? AND c.back = ?
         ORDER BY ${hasRank ? "w.freq_rank IS NULL, w.freq_rank," : ""} length(w.word_key), w.word_key`,
@@ -60,8 +60,11 @@ export class SqliteDictionary implements Dictionary {
     return this.wordsForStatement.all(mode, front, back).map((row) => String(row.word_key));
   }
 
-  wordsByFrequency(mode: GameMode, front: string, back: string): readonly string[] {
-    return this.wordsByFrequencyStatement.all(mode, front, back).map((row) => String(row.word_key));
+  wordsByFrequency(mode: GameMode, front: string, back: string): readonly RankedWord[] {
+    return this.wordsByFrequencyStatement.all(mode, front, back).map((row) => ({
+      key: String(row.word_key),
+      rank: row.freq_rank === null || row.freq_rank === undefined ? null : Number(row.freq_rank),
+    }));
   }
 
   wordCount(language: DictionaryLanguage): number {

@@ -63,3 +63,19 @@
     animation-delay: var(--cell-delay, 0ms);
   }
 }
+
+/* 힌트가 희미하게 스며 나오는 연출 */
+@keyframes hint-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hint-in {
+    animation: hint-in 900ms ease-out both;
+  }
+}

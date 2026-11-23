@@ -3,6 +3,7 @@
 import {
   DRAW_EXAMPLE_WORD_COUNT,
   ERROR_CODES,
+  HINT_AFTER_MS,
   LETTER_PHASE_MS,
   MAX_CONSECUTIVE_DRAWS,
   MIN_WORD_LENGTH,
@@ -37,12 +38,15 @@ export interface GameTiming {
   letterMs: number;
   wordMs: number;
   resultMs: number;
+  /** 단어 입력이 시작된 뒤 힌트를 보여 주기까지의 시간 */
+  hintAfterMs: number;
 }
 
 export const DEFAULT_TIMING: GameTiming = {
   letterMs: LETTER_PHASE_MS,
   wordMs: WORD_PHASE_MS,
   resultMs: RESULT_PHASE_MS,
+  hintAfterMs: HINT_AFTER_MS,
 };
 
 export interface GameServiceDeps {
@@ -237,7 +241,12 @@ export class GameService {
     const { remainingMs } = game.paused;
     game.paused = null;
     game.round.phaseEndsAt = this.deps.scheduler.now() + remainingMs;
-    this.schedule(room, game, remainingMs, () => this.continuePhase(room, game));
+    if (game.round.phase === "WORD_INPUT") {
+      // 힌트가 아직 안 나왔으면 힌트 시점부터 다시 예약한다.
+      this.scheduleWordPhase(room, game);
+    } else {
+      this.schedule(room, game, remainingMs, () => this.continuePhase(room, game));
+    }
     return true;
   }
 
@@ -327,8 +336,34 @@ export class GameService {
     round.letterRestart = null;
     round.phase = "WORD_INPUT";
     round.phaseEndsAt = this.deps.scheduler.now() + this.deps.timing.wordMs;
-    // 30초 안에 유효한 정답이 없으면 무승부 (기획서 §4.6)
-    this.schedule(room, game, this.deps.timing.wordMs, () => this.finishRound(room, game, "DRAW"));
+    round.hint = this.pickHint(room, game);
+    this.scheduleWordPhase(room, game);
+  }
+
+  /**
+   * 단어 입력 단계의 다음 전환을 예약한다.
+   * 힌트가 있고 아직 공개 전이면 15초 시점에 힌트를 공개하고, 그 뒤 남은 시간이 끝나면 무승부로 처리한다 (기획서 §4.6).
+   * 멈췄다가 재개할 때도 phaseEndsAt 기준으로 다시 계산하므로 같은 함수를 쓴다.
+   */
+  private scheduleWordPhase(room: Room, game: Game): void {
+    const round = game.round;
+    const remainingMs = Math.max(0, round.phaseEndsAt - this.deps.scheduler.now());
+    const hint = round.hint;
+
+    if (hint && !hint.revealed) {
+      const revealWhenRemainingMs = this.deps.timing.wordMs - this.deps.timing.hintAfterMs;
+      const untilHintMs = remainingMs - revealWhenRemainingMs;
+      if (untilHintMs > 0) {
+        this.schedule(room, game, untilHintMs, () => {
+          hint.revealed = true;
+          this.scheduleWordPhase(room, game);
+        });
+        return;
+      }
+      hint.revealed = true;
+    }
+
+    this.schedule(room, game, remainingMs, () => this.finishRound(room, game, "DRAW"));
   }
 
   private finishRound(
@@ -417,6 +452,7 @@ export class GameService {
       letterRestart: null,
       voidRestarts: 0,
       letters: null,
+      hint: null,
       attempts: {},
     };
   }
@@ -435,7 +471,7 @@ export class GameService {
     if (!letters) return [];
     try {
       const examples: string[] = [];
-      for (const key of this.deps.dictionary.wordsByFrequency(room.mode, letters.front, letters.back)) {
+      for (const { key } of this.deps.dictionary.wordsByFrequency(room.mode, letters.front, letters.back)) {
         if (game.usedWordKeys.has(key)) continue;
         examples.push(key);
         if (examples.length >= DRAW_EXAMPLE_WORD_COUNT) break;
@@ -445,6 +481,27 @@ export class GameService {
       // 예시는 부가 정보라서 사전 조회가 실패해도 라운드 진행은 막지 않는다.
       this.deps.reportError(err, "pickExampleWords");
       return [];
+    }
+  }
+
+  /**
+   * 아직 정답으로 쓰이지 않은 단어 중 자주 쓰는 단어(빈도 목록에 있는 단어)가 하나도 없는 조합이면
+   * 15초 뒤 보여 줄 힌트 단어를 고른다. 자주 쓰는 단어가 있으면 힌트 없이 진행한다.
+   */
+  private pickHint(room: Room, game: Game): Round["hint"] {
+    const letters = game.round.letters;
+    if (!letters) return null;
+    try {
+      const available = this.deps.dictionary
+        .wordsByFrequency(room.mode, letters.front, letters.back)
+        .filter((entry) => !game.usedWordKeys.has(entry.key));
+      const first = available[0];
+      if (!first || available.some((entry) => entry.rank !== null)) return null;
+      return { word: first.key, revealed: false };
+    } catch (err) {
+      // 힌트는 부가 기능이라서 사전 조회가 실패해도 라운드 진행은 막지 않는다.
+      this.deps.reportError(err, "pickHint");
+      return null;
     }
   }
 
@@ -548,6 +605,7 @@ export class GameService {
       // 글자 선택 중에는 상대 글자를 절대 내보내지 않는다.
       letters: round.phase === "LETTER_INPUT" ? null : round.letters,
       scores: { ...game.scores },
+      hintWord: round.phase === "WORD_INPUT" && round.hint?.revealed ? round.hint.word : null,
       opponentAttempts: opponentId === null ? 0 : (round.attempts[opponentId] ?? 0),
       consecutiveDraws: game.consecutiveDraws,
       lastResult: game.history[game.history.length - 1] ?? null,

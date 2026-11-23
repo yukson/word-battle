@@ -1,7 +1,7 @@
 // apps/server/src/infra/dictionary/InMemoryDictionary.ts
 
 import { MIN_WORD_LENGTH, edgeLettersOf, normalizeWord, wordLength, type GameMode } from "@word-battle/shared";
-import type { Dictionary } from "../../domain/dictionary/Dictionary";
+import type { Dictionary, RankedWord } from "../../domain/dictionary/Dictionary";
 
 export interface WordSource {
   /** 영어 단어 */
@@ -44,14 +44,16 @@ export class InMemoryDictionary implements Dictionary {
     return this.combos.get(comboKey(mode, front, back)) ?? EMPTY;
   }
 
-  wordsByFrequency(mode: GameMode, front: string, back: string): readonly string[] {
+  wordsByFrequency(mode: GameMode, front: string, back: string): readonly RankedWord[] {
     const ranks = this.ranks[LANGUAGE_OF[mode]];
-    return [...this.wordsFor(mode, front, back)].sort((a, b) => {
-      const ra = ranks.get(a) ?? Number.POSITIVE_INFINITY;
-      const rb = ranks.get(b) ?? Number.POSITIVE_INFINITY;
-      if (ra !== rb) return ra - rb;
-      return wordLength(a) - wordLength(b) || (a < b ? -1 : a > b ? 1 : 0);
-    });
+    return this.wordsFor(mode, front, back)
+      .map((key) => ({ key, rank: ranks.get(key) ?? null }))
+      .sort((a, b) => {
+        const ra = a.rank ?? Number.POSITIVE_INFINITY;
+        const rb = b.rank ?? Number.POSITIVE_INFINITY;
+        if (ra !== rb) return ra - rb;
+        return wordLength(a.key) - wordLength(b.key) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+      });
   }
 
   /** 모드별 표제어 수 (로그·테스트 확인용) */

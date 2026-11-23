@@ -100,6 +100,11 @@ export interface GameView {
   /** 공개된 두 글자. 글자 선택 중에는 null. */
   letters: RevealedLetters | null;
   scores: Record<string, number>;
+  /**
+   * 자주 쓰는 단어가 없는 조합에서 단어 입력 15초가 지나면 보여 주는 정답 단어.
+   * 그 전이나 힌트가 없는 라운드에서는 null. 그대로 입력해도 정답으로 인정된다.
+   */
+  hintWord: string | null;
   /** 이번 라운드에 상대가 낸 오답 횟수 (상대가 시도 중인지 보여 주는 용도, 단어는 비공개) */
   opponentAttempts: number;
   consecutiveDraws: number;

@@ -87,6 +87,16 @@ export function WordPhase({ game, mode, remainingMs, connected, onSubmit }: Prop
 
       <p className="text-center text-sm font-semibold">{wordRule(mode, letters.front, letters.back)}</p>
 
+      {/* 힌트가 없을 때도 알림 영역은 남겨 두어 화면 읽기 프로그램이 나타나는 순간을 읽어 준다. */}
+      <div aria-live="polite" className={game.hintWord ? "text-center" : "sr-only"}>
+        {game.hintWord && (
+          <p className="hint-in text-2xl font-black tracking-wide text-ink/25">
+            <span className="sr-only">힌트: </span>
+            {game.hintWord}
+          </p>
+        )}
+      </div>
+
       <CountdownBar
         remainingMs={remainingMs}
         totalMs={WORD_PHASE_MS}

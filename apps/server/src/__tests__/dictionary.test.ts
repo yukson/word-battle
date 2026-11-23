@@ -83,7 +83,13 @@ describe("SqliteDictionary.wordsByFrequency", () => {
     makeDictionary(path, rows, { withRank: true });
     const dictionary = new SqliteDictionary(path);
     try {
-      expect(dictionary.wordsByFrequency("EN", "B", "K")).toEqual(["BACK", "BOOK", "BUSHWHACK", "BK", "BOCK"]);
+      expect(dictionary.wordsByFrequency("EN", "B", "K")).toEqual([
+        { key: "BACK", rank: 40 },
+        { key: "BOOK", rank: 120 },
+        { key: "BUSHWHACK", rank: 900 },
+        { key: "BK", rank: null },
+        { key: "BOCK", rank: null },
+      ]);
     } finally {
       dictionary.close();
     }
@@ -94,7 +100,14 @@ describe("SqliteDictionary.wordsByFrequency", () => {
     makeDictionary(path, rows);
     const dictionary = new SqliteDictionary(path);
     try {
-      expect(dictionary.wordsByFrequency("EN", "B", "K")).toEqual(["BK", "BACK", "BOCK", "BOOK", "BUSHWHACK"]);
+      expect(dictionary.wordsByFrequency("EN", "B", "K").map((entry) => entry.key)).toEqual([
+        "BK",
+        "BACK",
+        "BOCK",
+        "BOOK",
+        "BUSHWHACK",
+      ]);
+      expect(dictionary.wordsByFrequency("EN", "B", "K").every((entry) => entry.rank === null)).toBe(true);
     } finally {
       dictionary.close();
     }

@@ -9,7 +9,7 @@ import { InMemoryDictionary } from "../infra/dictionary/InMemoryDictionary";
 import { createLogger } from "../infra/logger";
 
 /** 실제 소켓으로 한 판을 빠르게 돌리기 위해 단계 시간을 짧게 줄인다. */
-const TIMING = { letterMs: 150, wordMs: 600, resultMs: 150 };
+const TIMING = { letterMs: 150, wordMs: 600, resultMs: 150, hintAfterMs: 300 };
 
 let server: GameServer;
 let baseUrl = "";

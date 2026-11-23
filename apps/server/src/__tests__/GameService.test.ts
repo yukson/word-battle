@@ -18,7 +18,7 @@ import { InMemoryDictionary } from "../infra/dictionary/InMemoryDictionary";
 import type { IdGenerator } from "../infra/ids";
 import { InMemoryRoomStore } from "../infra/store/InMemoryRoomStore";
 
-const { letterMs, wordMs, resultMs } = DEFAULT_TIMING;
+const { letterMs, wordMs, resultMs, hintAfterMs } = DEFAULT_TIMING;
 
 /** 정해진 순서로 값을 돌려주는 난수. 값이 떨어지면 마지막 값을 반복한다. */
 class QueueRandom implements RandomSource {
@@ -364,6 +364,75 @@ describe("단어 대결", () => {
     expect(round2.roundNumber).toBe(2);
     expect(round2.phase).toBe("WORD_INPUT");
     expect(round2.lastResult?.roundNumber).toBe(1);
+  });
+});
+
+describe("힌트", () => {
+  beforeEach(() => {
+    games.startGame(HOST);
+  });
+
+  it("자주 쓰는 단어가 있는 조합이면 15초가 지나도 힌트가 없다", () => {
+    playLetters("B", "K");
+    vi.advanceTimersByTime(hintAfterMs + 1000);
+    expect(view(HOST).hintWord).toBeNull();
+  });
+
+  it("자주 쓰는 단어가 없는 조합이면 15초 뒤 두 사람 모두에게 정답 하나를 보여 준다", () => {
+    playLetters("C", "T");
+    vi.advanceTimersByTime(hintAfterMs - 1);
+    expect(view(HOST).hintWord).toBeNull();
+
+    const before = changes;
+    vi.advanceTimersByTime(1);
+    expect(view(HOST).hintWord).toBe("CAT");
+    expect(view(GUEST).hintWord).toBe("CAT");
+    expect(changes).toBeGreaterThan(before);
+    expect(view(HOST).phase).toBe("WORD_INPUT");
+  });
+
+  it("힌트 단어를 그대로 내도 정답으로 인정하고, 결과 화면에서는 힌트를 지운다", () => {
+    playLetters("C", "T");
+    vi.advanceTimersByTime(hintAfterMs);
+    const after = submitWord(GUEST, "cat");
+    expect(after.scores).toEqual({ host: 0, guest: 1 });
+    expect(after.hintWord).toBeNull();
+  });
+
+  it("힌트가 나와도 30초가 되면 무승부로 끝난다", () => {
+    playLetters("C", "T");
+    vi.advanceTimersByTime(wordMs - 1);
+    expect(view(HOST).phase).toBe("WORD_INPUT");
+    vi.advanceTimersByTime(1);
+    expect(view(HOST).lastResult?.outcome).toBe("DRAW");
+  });
+
+  it("자주 쓰는 단어가 모두 정답으로 쓰였으면 남은 단어로 힌트를 준다", () => {
+    for (const word of ["BACK", "BUSHWHACK", "BOOK"]) {
+      playLetters("B", "K");
+      submitWord(HOST, word);
+      vi.advanceTimersByTime(resultMs);
+    }
+    playLetters("B", "K");
+    vi.advanceTimersByTime(hintAfterMs);
+    expect(view(HOST).hintWord).toBe("BANK");
+  });
+
+  it("힌트 전에 멈추면 재개한 뒤 남은 시간만큼 지나야 힌트가 나온다", () => {
+    playLetters("C", "T");
+    vi.advanceTimersByTime(10_000);
+    games.pause("ROOM01");
+    vi.advanceTimersByTime(20_000);
+    expect(view(HOST).hintWord).toBeNull();
+
+    games.resume("ROOM01");
+    vi.advanceTimersByTime(hintAfterMs - 10_000 - 1);
+    expect(view(HOST).hintWord).toBeNull();
+    vi.advanceTimersByTime(1);
+    expect(view(HOST).hintWord).toBe("CAT");
+
+    vi.advanceTimersByTime(wordMs - hintAfterMs);
+    expect(view(HOST).lastResult?.outcome).toBe("DRAW");
   });
 });
 

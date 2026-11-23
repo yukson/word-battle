@@ -24,6 +24,8 @@ export interface Round {
   /** 직접 고른 조합에 단어가 없어 글자 선택을 다시 한 횟수 */
   voidRestarts: number;
   letters: RevealedLetters | null;
+  /** 자주 쓰는 단어가 없는 조합일 때 15초 뒤 보여 줄 정답. revealed 가 true 가 되기 전에는 내보내지 않는다. */
+  hint: { word: string; revealed: boolean } | null;
   /** playerId → 이번 라운드에 거부된 단어 제출 횟수 */
   attempts: Record<string, number>;
 }
