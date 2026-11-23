@@ -1,0 +1,73 @@
+// apps/server/src/infra/dictionary/SqliteDictionary.ts
+
+import { DatabaseSync, type StatementSync } from "node:sqlite";
+import type { GameMode } from "@word-battle/shared";
+import type { Dictionary } from "../../domain/dictionary/Dictionary";
+
+export type DictionaryLanguage = "en" | "ko";
+
+export const LANGUAGE_OF_MODE: Record<GameMode, DictionaryLanguage> = {
+  EN: "en",
+  KO_CONSONANT: "ko",
+  KO_VOWEL: "ko",
+};
+
+export interface DictionarySourceRow {
+  name: string;
+  lang: DictionaryLanguage;
+  url: string;
+  license: string;
+  version: string;
+  fetched_at: string;
+}
+
+/**
+ * dictionary-builder 가 만든 SQLite 사전 파일을 읽기 전용으로 연다.
+ * Node.js 내장 SQLite(node:sqlite)를 써서 별도 네이티브 빌드 도구가 필요 없다.
+ */
+export class SqliteDictionary implements Dictionary {
+  private readonly db: DatabaseSync;
+  private readonly hasStatement: StatementSync;
+  private readonly wordsForStatement: StatementSync;
+
+  constructor(path: string) {
+    this.db = new DatabaseSync(path, { readOnly: true });
+    this.hasStatement = this.db.prepare("SELECT 1 AS found FROM word WHERE lang = ? AND word_key = ? LIMIT 1");
+    this.wordsForStatement = this.db.prepare(
+      `SELECT w.word_key AS word_key
+         FROM word_combo c JOIN word w ON w.id = c.word_id
+        WHERE c.mode = ? AND c.front = ? AND c.back = ?`,
+    );
+  }
+
+  has(mode: GameMode, wordKey: string): boolean {
+    return this.hasStatement.get(LANGUAGE_OF_MODE[mode], wordKey) !== undefined;
+  }
+
+  wordsFor(mode: GameMode, front: string, back: string): readonly string[] {
+    return this.wordsForStatement.all(mode, front, back).map((row) => String(row.word_key));
+  }
+
+  wordCount(language: DictionaryLanguage): number {
+    const row = this.db.prepare("SELECT COUNT(*) AS n FROM word WHERE lang = ?").get(language);
+    return Number(row?.n ?? 0);
+  }
+
+  sources(): DictionarySourceRow[] {
+    return this.db
+      .prepare("SELECT name, lang, url, license, version, fetched_at FROM dict_source ORDER BY id")
+      .all()
+      .map((row) => ({
+        name: String(row.name),
+        lang: row.lang === "ko" ? "ko" : "en",
+        url: String(row.url),
+        license: String(row.license),
+        version: String(row.version),
+        fetched_at: String(row.fetched_at),
+      }));
+  }
+
+  close(): void {
+    this.db.close();
+  }
+}

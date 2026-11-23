@@ -1,0 +1,174 @@
+// apps/web/src/features/room/CreateRoomScreen.tsx
+
+import { useState, type FormEvent } from "react";
+import {
+  GAME_MODES,
+  TARGET_SCORE_DEFAULT,
+  TARGET_SCORE_MAX,
+  TARGET_SCORE_MIN,
+  createRoomSchema,
+  type CreateRoomPayload,
+  type GameMode,
+  type RoomEntryResult,
+} from "@word-battle/shared";
+import { Button } from "../../components/Button";
+import { ManuscriptCell } from "../../components/ManuscriptCell";
+import { Panel } from "../../components/Panel";
+import { ScreenLayout } from "../../components/ScreenLayout";
+import { TextField } from "../../components/TextField";
+import type { ClientResult } from "../../lib/request";
+import { issuesToFormErrors, serverErrorToFormErrors, type FormErrors } from "./formErrors";
+import { MODE_INFO } from "./modes";
+
+interface Props {
+  connected: boolean;
+  onBack: () => void;
+  onSubmit: (payload: CreateRoomPayload) => Promise<ClientResult<RoomEntryResult>>;
+}
+
+const STEPPER_BUTTON =
+  "grid size-12 place-items-center rounded-md border-2 border-ink bg-paper text-2xl font-black shadow-[0_3px_0_var(--color-ink)] active:translate-y-0.5 active:shadow-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-cobalt disabled:cursor-not-allowed disabled:border-ink/30 disabled:text-ink/30 disabled:shadow-none";
+
+/** 방 생성 화면: 닉네임, 게임 모드, 목표 점수 */
+export function CreateRoomScreen({ connected, onBack, onSubmit }: Props) {
+  const [nickname, setNickname] = useState("");
+  const [mode, setMode] = useState<GameMode | null>(null);
+  const [targetScore, setTargetScore] = useState(TARGET_SCORE_DEFAULT);
+  const [errors, setErrors] = useState<FormErrors>({});
+  const [pending, setPending] = useState(false);
+
+  /** 사용자가 값을 고치면 그 칸의 오류와 폼 전체 오류를 지운다. */
+  const clearError = (field: string): void => {
+    setErrors((prev) => ({ ...prev, [field]: undefined, form: undefined }));
+  };
+
+  const changeScore = (delta: number): void => {
+    setTargetScore((score) => Math.min(TARGET_SCORE_MAX, Math.max(TARGET_SCORE_MIN, score + delta)));
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
+    event.preventDefault();
+    if (pending) return;
+
+    // 서버와 같은 공용 스키마로 먼저 확인한다. 최종 판단은 서버가 한다.
+    const draft = { nickname, mode: mode ?? undefined, targetScore };
+    const checked = createRoomSchema.safeParse(draft);
+    if (!checked.success) {
+      setErrors(issuesToFormErrors(checked.error.issues));
+      return;
+    }
+
+    setErrors({});
+    setPending(true);
+    try {
+      const result = await onSubmit(checked.data);
+      if (!result.ok) setErrors(serverErrorToFormErrors(result.error));
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <ScreenLayout title="방 만들기" onBack={onBack}>
+      <Panel>
+        <form noValidate onSubmit={(event) => void handleSubmit(event)} className="flex flex-col gap-6">
+          <TextField
+            label="닉네임"
+            value={nickname}
+            onChange={(event) => {
+              setNickname(event.target.value);
+              clearError("nickname");
+            }}
+            placeholder="상대에게 보일 이름"
+            autoComplete="nickname"
+            enterKeyHint="next"
+            hint="1~10자로 입력해 주세요."
+            error={errors.nickname}
+          />
+
+          <fieldset aria-describedby={errors.mode ? "mode-error" : undefined}>
+            <legend className="text-sm font-bold">게임 모드</legend>
+            <div className="mt-2 flex flex-col gap-2.5">
+              {GAME_MODES.map((value) => {
+                const info = MODE_INFO[value];
+                return (
+                  <label
+                    key={value}
+                    className="flex cursor-pointer items-center gap-3 rounded-md border-2 border-ink bg-white p-3 has-[:checked]:bg-signal-soft has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-cobalt"
+                  >
+                    <input
+                      type="radio"
+                      name="mode"
+                      value={value}
+                      checked={mode === value}
+                      onChange={() => {
+                        setMode(value);
+                        clearError("mode");
+                      }}
+                      className="sr-only"
+                    />
+                    <span aria-hidden="true" className="flex gap-1">
+                      <ManuscriptCell className="size-9 text-lg font-black">{info.front}</ManuscriptCell>
+                      <ManuscriptCell className="size-9 text-lg font-black">{info.back}</ManuscriptCell>
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block font-extrabold">{info.label}</span>
+                      <span className="block text-sm text-ink/75">{info.rule}</span>
+                      <span className="block text-sm text-ink/75">예: {info.examples}</span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            {errors.mode && (
+              <p id="mode-error" className="mt-1.5 text-sm font-semibold text-danger">
+                {errors.mode}
+              </p>
+            )}
+          </fieldset>
+
+          <fieldset>
+            <legend className="text-sm font-bold">목표 점수</legend>
+            <div className="mt-2 flex items-center gap-4">
+              <button
+                type="button"
+                aria-label="목표 점수 1점 내리기"
+                onClick={() => changeScore(-1)}
+                disabled={targetScore <= TARGET_SCORE_MIN}
+                className={STEPPER_BUTTON}
+              >
+                −
+              </button>
+              <output aria-live="polite" className="min-w-[4.5rem] text-center text-4xl font-black">
+                {targetScore}
+                <span className="ml-0.5 text-lg font-bold">점</span>
+              </output>
+              <button
+                type="button"
+                aria-label="목표 점수 1점 올리기"
+                onClick={() => changeScore(1)}
+                disabled={targetScore >= TARGET_SCORE_MAX}
+                className={STEPPER_BUTTON}
+              >
+                +
+              </button>
+            </div>
+            <p className={`mt-1.5 text-sm ${errors.targetScore ? "font-semibold text-danger" : "text-ink/70"}`}>
+              {errors.targetScore ?? `${TARGET_SCORE_MIN}~${TARGET_SCORE_MAX}점 중에서 골라요. 이 점수에 먼저 도달하면 이겨요.`}
+            </p>
+          </fieldset>
+
+          {errors.form && (
+            <p role="alert" className="text-sm font-semibold text-danger">
+              {errors.form}
+            </p>
+          )}
+
+          <Button type="submit" disabled={!connected || pending}>
+            {pending ? "방을 만드는 중…" : "방 만들기"}
+          </Button>
+        </form>
+      </Panel>
+    </ScreenLayout>
+  );
+}

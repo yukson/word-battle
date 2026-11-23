@@ -1,0 +1,13 @@
+node_modules/
+dist/
+*.log
+.env
+.env.*
+!.env.example
+*.sqlite
+# 배포 서버에서는 우리말샘 원본으로 사전을 만들 수 없으므로, 완성된 사전 파일은 저장소에 포함한다.
+!apps/server/data/dict.sqlite
+*.sqlite.building
+.DS_Store
+.vite/
+coverage/

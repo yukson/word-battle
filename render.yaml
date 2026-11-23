@@ -1,0 +1,20 @@
+# render.yaml — Render 블루프린트: 서버 하나가 게임 서버와 웹 화면을 함께 제공한다.
+# Render 대시보드 → New → Blueprint 에서 이 저장소를 고르면 아래 설정으로 만들어진다.
+services:
+  - type: web
+    name: word-battle
+    runtime: node
+    plan: free
+    # NODE_ENV=production 이면 npm 이 빌드 도구(devDependencies)를 건너뛰므로 --include=dev 로 함께 설치한다.
+    buildCommand: npm ci --include=dev && npm run build
+    # 서버는 apps/server 폴더에서 실행되며, 사전(data/dict.sqlite)과 화면(../web/dist)을 그 기준으로 찾는다.
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # node:sqlite 를 쓰려면 Node.js 22.13 이상이 필요하다.
+      - key: NODE_VERSION
+        value: "24"
+      - key: LOG_LEVEL
+        value: info

@@ -1,0 +1,14 @@
+// apps/server/src/domain/dictionary/Dictionary.ts
+
+import type { GameMode } from "@word-battle/shared";
+
+/**
+ * 정답 판정용 사전. 3단계에서는 임시 단어 목록, 4단계에서 실제 사전 데이터(SQLite)로 교체한다.
+ * 모든 단어는 shared 의 normalizeWord 로 만든 키로 다룬다.
+ */
+export interface Dictionary {
+  /** 사전 표제어인지 */
+  has(mode: GameMode, wordKey: string): boolean;
+  /** 앞·뒤 글자 조건에 맞는 표제어 목록 (조합 인덱스, 기획서 §11.3) */
+  wordsFor(mode: GameMode, front: string, back: string): readonly string[];
+}

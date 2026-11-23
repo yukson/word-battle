@@ -1,0 +1,65 @@
+/* apps/web/src/index.css */
+@import "tailwindcss";
+@import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+@import "@fontsource/jetbrains-mono/800.css";
+
+@theme {
+  --font-sans: "Pretendard Variable", Pretendard, system-ui, -apple-system,
+    "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  /* 방 코드 전용: O/0, I/1 이 확실히 구분되는 고정폭 글꼴 */
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  /* 원고지 팔레트 */
+  --color-cobalt: #2b3fe0;
+  --color-ink: #0e1654;
+  --color-paper: #f6f7ff;
+  --color-signal: #ffd23f;
+  --color-coral: #ff5a4e;
+  --color-ok: #19c37d;
+  --color-ok-soft: #bff3dc;
+  --color-signal-soft: #ffe58a;
+  --color-coral-soft: #ffc9c2;
+  /* 밝은 배경 위 오류 문구용 (작은 글자에서도 대비 4.5:1 이상) */
+  --color-danger: #b42318;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-cobalt);
+  }
+
+  body {
+    min-height: 100dvh;
+    color: var(--color-ink);
+    background-color: var(--color-cobalt);
+    /* 배경에 깔리는 원고지 격자 */
+    background-image:
+      linear-gradient(rgb(255 255 255 / 0.08) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(255 255 255 / 0.08) 1px, transparent 1px);
+    background-size: 56px 56px;
+    background-position: center top;
+    -webkit-font-smoothing: antialiased;
+    /* 한글은 어절 단위로 줄바꿈한다 (숫자·단어 중간에서 끊기지 않게) */
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+}
+
+/* 칸이 뒤집히며 나타나는 연출 (움직임 줄이기 설정을 존중한다) */
+@keyframes cell-in {
+  from {
+    opacity: 0;
+    transform: perspective(420px) rotateX(-90deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cell-in {
+    animation: cell-in 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation-delay: var(--cell-delay, 0ms);
+  }
+}

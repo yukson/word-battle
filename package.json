@@ -1,0 +1,28 @@
+{
+  "name": "word-battle",
+  "version": "0.1.0",
+  "private": true,
+  "description": "단어 순발력 배틀 - 모노레포 루트",
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "concurrently -n server,web -c blue,green \"npm run dev -w @word-battle/server\" \"npm run dev -w @word-battle/web\"",
+    "dev:server": "npm run dev -w @word-battle/server",
+    "dev:web": "npm run dev -w @word-battle/web",
+    "build": "npm run build -w @word-battle/server && npm run build -w @word-battle/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "build:dict": "npm run build:dict -w @word-battle/dictionary-builder --",
+    "start": "npm run start -w @word-battle/server"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.7",
+    "typescript": "^7.0.2"
+  }
+}
