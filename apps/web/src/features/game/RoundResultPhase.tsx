@@ -11,10 +11,12 @@ interface Props {
   myPlayerId: string;
   nameOf: (playerId: string) => string;
   remainingMs: number;
+  /** 혼자 연습하기의 상대가 AI 인지 ("AI가 먼저 맞혔어요"처럼 부른다) */
+  opponentIsBot: boolean;
 }
 
 /** 라운드 결과 5초: 승자·정답 단어·점수를 보여 주고 다음 라운드를 기다린다. */
-export function RoundResultPhase({ game, myPlayerId, nameOf, remainingMs }: Props) {
+export function RoundResultPhase({ game, myPlayerId, nameOf, remainingMs, opponentIsBot }: Props) {
   const result = game.lastResult;
   if (!result) return null;
 
@@ -23,7 +25,11 @@ export function RoundResultPhase({ game, myPlayerId, nameOf, remainingMs }: Prop
   let detail: string;
   switch (result.outcome) {
     case "WIN":
-      headline = iWon ? "정답! 1점을 얻었어요" : `${nameOf(result.winnerPlayerId ?? "")}님이 먼저 맞혔어요`;
+      headline = iWon
+        ? "정답! 1점을 얻었어요"
+        : opponentIsBot
+          ? "AI가 먼저 맞혔어요"
+          : `${nameOf(result.winnerPlayerId ?? "")}님이 먼저 맞혔어요`;
       detail = iWon ? "상대보다 먼저 맞혔어요." : "다음 라운드에서 만회해 보세요.";
       break;
     case "DRAW":

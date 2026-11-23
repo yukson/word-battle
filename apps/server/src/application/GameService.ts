@@ -26,9 +26,10 @@ import {
   type WordSubmitInput,
 } from "@word-battle/shared";
 import type { Dictionary } from "../domain/dictionary/Dictionary";
+import { BOT_PROFILES } from "../domain/game/bot";
 import { DomainError } from "../domain/errors";
 import type { Game, Round } from "../domain/game/types";
-import { canStart, findPlayer, isHost, type Room } from "../domain/room/room";
+import { canStart, findPlayer, isBot, isHost, type Room } from "../domain/room/room";
 import type { RandomSource, Scheduler } from "../infra/clock";
 import type { IdGenerator } from "../infra/ids";
 import type { RoomStore } from "../infra/store/RoomStore";
@@ -114,7 +115,10 @@ export class GameService {
       throw new DomainError(ERROR_CODES.NOT_ALLOWED, "상대가 들어오면 시작할 수 있어요.");
     }
 
-    if (room.game) this.cancelTimer(room.game);
+    if (room.game) {
+      this.cancelTimer(room.game);
+      this.cancelBotTimer(room.game);
+    }
 
     // 첫 라운드는 방장이 앞 글자를 맡는다 (기획서 §2.2).
     const game: Game = {
@@ -129,15 +133,18 @@ export class GameService {
       paused: null,
       timer: null,
       timerToken: 0,
+      botTimer: null,
+      botToken: 0,
     };
 
     room.game = game;
     room.status = "PLAYING";
-    // 재대결하려면 게스트가 다시 준비해야 한다 (기획서 §6.3).
-    guest.ready = false;
+    // 재대결하려면 게스트가 다시 준비해야 한다 (기획서 §6.3). AI 상대는 항상 준비 상태다.
+    if (!isBot(room, guest.playerId)) guest.ready = false;
     room.version += 1;
 
     this.schedule(room, game, this.deps.timing.letterMs, () => this.endLetterPhase(room, game));
+    this.planBotLetter(room, game);
     this.deps.onChange(room.roomCode);
     return this.buildView(room, game, ref.playerId);
   }
@@ -226,9 +233,12 @@ export class GameService {
     const game = room?.game;
     if (!room || !game || game.status !== "PLAYING" || game.paused) return false;
 
-    const remainingMs = Math.max(0, game.round.phaseEndsAt - this.deps.scheduler.now());
+    const now = this.deps.scheduler.now();
+    const remainingMs = Math.max(0, game.round.phaseEndsAt - now);
+    const botActAt = game.round.botActAt;
     this.cancelTimer(game);
-    game.paused = { remainingMs };
+    this.cancelBotTimer(game);
+    game.paused = { remainingMs, botRemainingMs: botActAt === null ? null : Math.max(0, botActAt - now) };
     return true;
   }
 
@@ -238,9 +248,15 @@ export class GameService {
     const game = room?.game;
     if (!room || !game || game.status !== "PLAYING" || !game.paused) return false;
 
-    const { remainingMs } = game.paused;
+    const { remainingMs, botRemainingMs } = game.paused;
     game.paused = null;
-    game.round.phaseEndsAt = this.deps.scheduler.now() + remainingMs;
+    const now = this.deps.scheduler.now();
+    game.round.phaseEndsAt = now + remainingMs;
+    if (botRemainingMs !== null) {
+      // AI 도 멈췄던 시점부터 남은 시간만큼 지난 뒤에 행동한다.
+      game.round.botActAt = now + botRemainingMs;
+      this.armBot(room, game);
+    }
     if (game.round.phase === "WORD_INPUT") {
       // 힌트가 아직 안 나왔으면 힌트 시점부터 다시 예약한다.
       this.scheduleWordPhase(room, game);
@@ -287,8 +303,13 @@ export class GameService {
     const pool = lettersFor(room.mode);
     const pick = (): string => pool[this.deps.random.int(pool.length)] as string;
 
-    const chosenFront = round.letterSubmissions[round.frontPlayerId] ?? null;
-    const chosenBack = round.letterSubmissions[round.backPlayerId] ?? null;
+    // AI 상대는 "골랐어요" 표시만 하고, 실제 글자는 단어가 있는 조합이 되도록 여기서 정한다.
+    // 그래서 AI 의 글자는 직접 고른 글자로 치지 않되, 화면에는 무작위 글자로 표시하지 않는다.
+    const botId = room.bot?.playerId ?? null;
+    const chosen = (playerId: string): string | null =>
+      playerId === botId ? null : (round.letterSubmissions[playerId] ?? null);
+    const chosenFront = chosen(round.frontPlayerId);
+    const chosenBack = chosen(round.backPlayerId);
 
     if (chosenFront !== null && chosenBack !== null) {
       if (this.hasAvailableWord(room, game, chosenFront, chosenBack)) {
@@ -313,8 +334,8 @@ export class GameService {
         this.reveal(room, game, {
           front,
           back,
-          frontWasRandom: chosenFront === null,
-          backWasRandom: chosenBack === null,
+          frontWasRandom: chosenFront === null && round.frontPlayerId !== botId,
+          backWasRandom: chosenBack === null && round.backPlayerId !== botId,
         });
         return;
       }
@@ -328,6 +349,7 @@ export class GameService {
     round.letterRestart = "NO_WORD_FOR_CHOSEN_LETTERS";
     round.phaseEndsAt = this.deps.scheduler.now() + this.deps.timing.letterMs;
     this.schedule(room, game, this.deps.timing.letterMs, () => this.endLetterPhase(room, game));
+    this.planBotLetter(room, game);
   }
 
   private reveal(room: Room, game: Game, letters: RevealedLetters): void {
@@ -338,6 +360,7 @@ export class GameService {
     round.phaseEndsAt = this.deps.scheduler.now() + this.deps.timing.wordMs;
     round.hint = this.pickHint(room, game);
     this.scheduleWordPhase(room, game);
+    this.planBotWord(room, game);
   }
 
   /**
@@ -375,6 +398,8 @@ export class GameService {
   ): void {
     const round = game.round;
     this.cancelTimer(game);
+    this.cancelBotTimer(game);
+    round.botActAt = null;
 
     game.history.push({
       roundNumber: round.roundNumber,
@@ -428,10 +453,12 @@ export class GameService {
     const previous = game.round;
     game.round = this.newRound(previous.roundNumber + 1, previous.backPlayerId, previous.frontPlayerId);
     this.schedule(room, game, this.deps.timing.letterMs, () => this.endLetterPhase(room, game));
+    this.planBotLetter(room, game);
   }
 
   private endGame(room: Room, game: Game, result: Omit<GameFinalView, "totalRounds">): void {
     this.cancelTimer(game);
+    this.cancelBotTimer(game);
     game.status = "FINISHED";
     game.final = { ...result, totalRounds: game.history.length };
     room.status = "FINISHED";
@@ -454,6 +481,8 @@ export class GameService {
       letters: null,
       hint: null,
       attempts: {},
+      botActAt: null,
+      botWord: null,
     };
   }
 
@@ -503,6 +532,127 @@ export class GameService {
       this.deps.reportError(err, "pickHint");
       return null;
     }
+  }
+
+  // ---- AI 상대 (혼자 연습하기) ----------------------------------------------
+
+  /** 글자 선택 단계: 잠시 뒤 "골랐어요"를 표시한다. 실제 글자는 공개할 때 정한다. */
+  private planBotLetter(room: Room, game: Game): void {
+    if (!room.bot) return;
+    const profile = BOT_PROFILES[room.bot.difficulty];
+    const round = game.round;
+    round.botWord = null;
+    round.botActAt = this.deps.scheduler.now() + this.randomShare(this.deps.timing.letterMs, profile.letterAt);
+    this.armBot(room, game);
+  }
+
+  /** 단어 입력 단계: 난이도에 맞게 아는 단어와 답할 시점을 정한다. 못 맞히는 라운드도 있다. */
+  private planBotWord(room: Room, game: Game): void {
+    if (!room.bot) return;
+    const profile = BOT_PROFILES[room.bot.difficulty];
+    const round = game.round;
+    round.botWord = this.pickBotWord(room, game);
+    if (round.botWord === null) {
+      round.botActAt = null;
+      this.cancelBotTimer(game);
+      return;
+    }
+    round.botActAt = this.deps.scheduler.now() + this.randomShare(this.deps.timing.wordMs, profile.wordAt);
+    this.armBot(room, game);
+  }
+
+  private pickBotWord(room: Room, game: Game): string | null {
+    const bot = room.bot;
+    const letters = game.round.letters;
+    if (!bot || !letters) return null;
+    const profile = BOT_PROFILES[bot.difficulty];
+    if (this.deps.random.int(100) < profile.missPercent) return null;
+    try {
+      const known = this.deps.dictionary
+        .wordsByFrequency(room.mode, letters.front, letters.back)
+        .filter((entry) => !game.usedWordKeys.has(entry.key))
+        .filter((entry) => profile.maxRank === null || (entry.rank !== null && entry.rank <= profile.maxRank));
+      if (known.length === 0) return null;
+      const window = Math.min(known.length, profile.choiceWindow);
+      return known[this.deps.random.int(window)]?.key ?? null;
+    } catch (err) {
+      // 사전 조회가 실패하면 AI 는 이번 라운드를 쉰다. 게임 진행은 막지 않는다.
+      this.deps.reportError(err, "pickBotWord");
+      return null;
+    }
+  }
+
+  /** 단계 길이 × [min, max] 비율 사이의 무작위 시간(ms). 단계가 끝나기 전에 행동하도록 상한을 둔다. */
+  private randomShare(phaseMs: number, share: { min: number; max: number }): number {
+    const min = Math.floor(phaseMs * share.min);
+    const max = Math.max(min, Math.floor(phaseMs * share.max));
+    const delay = min + this.deps.random.int(max - min + 1);
+    return Math.min(delay, Math.max(0, phaseMs - 1));
+  }
+
+  /** round.botActAt 에 AI 행동을 예약한다. 라운드·단계가 바뀌었거나 멈춘 상태면 실행하지 않는다. */
+  private armBot(room: Room, game: Game): void {
+    this.cancelBotTimer(game);
+    const round = game.round;
+    if (round.botActAt === null || game.paused) return;
+
+    const token = game.botToken;
+    const roomCode = room.roomCode;
+    const roundId = round.roundId;
+    const phase = round.phase;
+    const delayMs = Math.max(0, round.botActAt - this.deps.scheduler.now());
+
+    game.botTimer = this.deps.scheduler.schedule(() => {
+      const current = this.deps.store.get(roomCode);
+      if (
+        !current ||
+        current.game !== game ||
+        game.botToken !== token ||
+        game.status !== "PLAYING" ||
+        game.paused ||
+        game.round.roundId !== roundId ||
+        game.round.phase !== phase
+      ) {
+        return;
+      }
+      game.botTimer = null;
+      try {
+        this.botAct(current, game);
+      } catch (err) {
+        this.deps.reportError(err, `AI 행동 실패 (room ${roomCode})`);
+      }
+      this.deps.onChange(roomCode);
+    }, delayMs);
+  }
+
+  private botAct(room: Room, game: Game): void {
+    const bot = room.bot;
+    const round = game.round;
+    round.botActAt = null;
+    if (!bot) return;
+
+    if (round.phase === "LETTER_INPUT") {
+      if (Object.hasOwn(round.letterSubmissions, bot.playerId)) return;
+      // 표시용 글자. 공개할 때는 단어가 있는 조합이 되도록 다시 정한다.
+      const pool = lettersFor(room.mode);
+      round.letterSubmissions[bot.playerId] = pool[this.deps.random.int(pool.length)] as string;
+      return;
+    }
+
+    if (round.phase === "WORD_INPUT") {
+      const word = round.botWord;
+      if (!word || game.usedWordKeys.has(word)) return;
+      if (this.deps.scheduler.now() > round.phaseEndsAt) return;
+      this.finishRound(room, game, "WIN", bot.playerId, word);
+    }
+  }
+
+  private cancelBotTimer(game: Game): void {
+    if (game.botTimer !== null) {
+      this.deps.scheduler.cancel(game.botTimer);
+      game.botTimer = null;
+    }
+    game.botToken += 1;
   }
 
   private leaderOf(game: Game): string | null {

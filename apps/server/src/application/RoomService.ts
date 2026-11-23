@@ -10,10 +10,12 @@ import {
   type RoomSnapshot,
 } from "@word-battle/shared";
 import { DomainError } from "../domain/errors";
+import { BOT_PROFILES } from "../domain/game/bot";
 import {
   addGuest,
   createRoom,
   findPlayer,
+  isBot,
   isHost,
   removeGuest,
   setConnected,
@@ -58,15 +60,18 @@ export class RoomService {
     this.ids = ids;
   }
 
-  createRoom(input: CreateRoomInput): RoomEntryResult {
+  /** botDifficulty 가 있으면 AI 상대가 게스트 자리에 앉은 혼자 연습하기 방을 만든다. */
+  createRoom(input: Omit<CreateRoomInput, "botDifficulty"> & Partial<Pick<CreateRoomInput, "botDifficulty">>): RoomEntryResult {
     const roomCode = this.issueRoomCode();
     const { player: host, token } = this.newPlayer(input.nickname);
+    const difficulty = input.botDifficulty ?? null;
     const room = createRoom({
       roomCode,
       mode: input.mode,
       targetScore: input.targetScore,
       hintEnabled: input.hintEnabled,
       host,
+      bot: difficulty === null ? null : this.newBot(difficulty),
     });
     this.store.save(room);
     return this.entryResult(room, host, token);
@@ -119,7 +124,7 @@ export class RoomService {
   resume(input: ResumeInput): RoomSnapshot {
     const room = this.store.get(input.roomCode);
     const player = room ? findPlayer(room, input.playerId) : undefined;
-    if (!room || !player) {
+    if (!room || !player || isBot(room, player.playerId)) {
       throw new DomainError(ERROR_CODES.SESSION_INVALID, "이전 방이나 자리가 더 이상 없어요.");
     }
     if (!sameHash(player.reconnectTokenHash, hashToken(input.reconnectToken))) {
@@ -163,6 +168,29 @@ export class RoomService {
         ready: false,
         connected: true,
         reconnectTokenHash: hashToken(token),
+        reconnectDeadline: null,
+        forfeited: false,
+      },
+    };
+  }
+
+  /**
+   * AI 상대. 소켓이 없으므로 항상 연결·준비 상태로 두고,
+   * 재접속 토큰은 아무도 모르는 값의 해시라서 이 자리로 재접속할 수 없다.
+   */
+  private newBot(difficulty: NonNullable<CreateRoomInput["botDifficulty"]>): {
+    player: Player;
+    bot: { playerId: string; difficulty: NonNullable<CreateRoomInput["botDifficulty"]> };
+  } {
+    const playerId = this.ids.playerId();
+    return {
+      bot: { playerId, difficulty },
+      player: {
+        playerId,
+        nickname: BOT_PROFILES[difficulty].nickname,
+        ready: true,
+        connected: true,
+        reconnectTokenHash: hashToken(this.ids.reconnectToken()),
         reconnectDeadline: null,
         forfeited: false,
       },

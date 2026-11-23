@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import {
+  BOT_DIFFICULTIES,
   GAME_MODES,
   NICKNAME_MAX_LENGTH,
   NICKNAME_MIN_LENGTH,
@@ -10,6 +11,7 @@ import {
   TARGET_SCORE_DEFAULT,
   TARGET_SCORE_MAX,
   TARGET_SCORE_MIN,
+  type BotDifficulty,
   type GameMode,
 } from "../domain/constants";
 
@@ -57,6 +59,8 @@ export const createRoomSchema = z.object({
   targetScore: z.number().int().min(TARGET_SCORE_MIN).max(TARGET_SCORE_MAX).default(TARGET_SCORE_DEFAULT),
   /** 자주 쓰는 단어가 없는 조합에서 15초 뒤 정답을 회색으로 보여 줄지. 기본은 끔. */
   hintEnabled: z.boolean().default(false),
+  /** 혼자 연습하기: AI 상대의 난이도. null 이면 친구와 대결하는 일반 방이다. */
+  botDifficulty: z.enum(BOT_DIFFICULTIES).nullable().default(null),
 });
 
 export const joinRoomSchema = z.object({
@@ -88,6 +92,8 @@ export interface PlayerView {
   /** 게스트의 준비 상태. 방장은 준비가 필요 없으므로 항상 false. */
   ready: boolean;
   connected: boolean;
+  /** 혼자 연습하기의 AI 상대인지 */
+  isBot: boolean;
   /** 연결이 끊겼을 때 이 시각(서버 ms)까지 돌아오지 않으면 나간 것으로 처리된다. 연결 중이면 null. */
   reconnectDeadline: number | null;
 }
@@ -100,6 +106,8 @@ export interface RoomSnapshot {
   targetScore: number;
   /** 15초 정답 힌트를 쓰는 방인지 (방을 만들 때 정하고 바꿀 수 없다) */
   hintEnabled: boolean;
+  /** 혼자 연습하기 방이면 AI 상대의 난이도, 친구와 대결하는 방이면 null */
+  botDifficulty: BotDifficulty | null;
   status: RoomStatus;
   players: PlayerView[];
   /** 방장이 게임을 시작할 수 있는 상태인지 (서버가 계산한다) */

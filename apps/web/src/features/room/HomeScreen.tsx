@@ -9,10 +9,11 @@ interface Props {
   notice: string | null;
   onCreate: () => void;
   onJoin: () => void;
+  onSolo: () => void;
 }
 
-/** 메인 화면: 방 만들기 / 방 코드로 입장 */
-export function HomeScreen({ notice, onCreate, onJoin }: Props) {
+/** 메인 화면: 방 만들기 / 방 코드로 입장 / 혼자 연습하기 */
+export function HomeScreen({ notice, onCreate, onJoin, onSolo }: Props) {
   return (
     <ScreenLayout centered>
       <TitleBoard />
@@ -36,10 +37,13 @@ export function HomeScreen({ notice, onCreate, onJoin }: Props) {
         <Button variant="secondary" onClick={onJoin}>
           방 코드로 입장
         </Button>
+        <Button variant="secondary" onClick={onSolo}>
+          혼자 연습하기
+        </Button>
       </Panel>
 
       <p className="text-center text-sm text-white/80">
-        친구와 각자 기기에서 같은 방 코드로 들어오면 대결할 수 있어요.
+        친구와 각자 기기에서 같은 방 코드로 들어오면 대결할 수 있어요. 상대가 없으면 AI와 연습해 보세요.
       </p>
 
       <footer className="text-center text-xs leading-relaxed text-white/70">

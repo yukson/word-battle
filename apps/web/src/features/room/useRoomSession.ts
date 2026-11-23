@@ -17,8 +17,8 @@ import { request, type ClientResult } from "../../lib/request";
 import { clearSession, loadSession, saveSession } from "../../lib/sessionStore";
 import type { AppClientSocket } from "../../lib/socket";
 
-export type Screen = "resuming" | "home" | "create" | "join" | "lobby" | "game";
-type MenuScreen = "home" | "create" | "join";
+export type Screen = "resuming" | "home" | "create" | "join" | "solo" | "lobby" | "game";
+type MenuScreen = "home" | "create" | "join" | "solo";
 
 export interface RoomSessionState {
   /** 방 밖에서 보고 있는 화면 */
@@ -244,13 +244,23 @@ export function useRoomSession(socket: AppClientSocket) {
     dispatch({ type: "entered", playerId: entry.playerId, room: entry.room });
   }, []);
 
+  const startGame = useCallback(async (): Promise<ClientResult<GameView>> => {
+    const result = await request(socket, EVENTS.GAME_START, {});
+    if (result.ok) receiveGame(result.data);
+    return result;
+  }, [socket, receiveGame]);
+
   const createRoom = useCallback(
     async (payload: CreateRoomPayload): Promise<ClientResult<RoomEntryResult>> => {
       const result = await request(socket, EVENTS.ROOM_CREATE, payload);
-      if (result.ok) enter(result.data);
+      if (!result.ok) return result;
+      enter(result.data);
+      // 혼자 연습하기는 기다릴 상대가 없으니 바로 시작한다.
+      // 시작에 실패해도 방에는 들어와 있으므로 대기실의 시작 버튼으로 다시 시도할 수 있다.
+      if (result.data.room.botDifficulty !== null) await startGame();
       return result;
     },
-    [socket, enter],
+    [socket, enter, startGame],
   );
 
   const joinRoom = useCallback(
@@ -280,12 +290,6 @@ export function useRoomSession(socket: AppClientSocket) {
     }
     return result;
   }, [socket]);
-
-  const startGame = useCallback(async (): Promise<ClientResult<GameView>> => {
-    const result = await request(socket, EVENTS.GAME_START, {});
-    if (result.ok) receiveGame(result.data);
-    return result;
-  }, [socket, receiveGame]);
 
   const submitLetter = useCallback(
     async (letter: string): Promise<ClientResult<GameView>> => {

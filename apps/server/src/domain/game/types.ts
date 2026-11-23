@@ -28,6 +28,10 @@ export interface Round {
   hint: { word: string; revealed: boolean } | null;
   /** playerId → 이번 라운드에 거부된 단어 제출 횟수 */
   attempts: Record<string, number>;
+  /** AI 상대가 다음 행동(글자 선택 표시 또는 정답 제출)을 할 서버 시각. 할 일이 없으면 null. */
+  botActAt: number | null;
+  /** 이번 라운드에 AI 가 낼 정답. 못 맞히는 라운드면 null. 결과 전에는 내보내지 않는다. */
+  botWord: string | null;
 }
 
 export interface Game {
@@ -42,9 +46,12 @@ export interface Game {
   history: RoundResultView[];
   final: GameFinalView | null;
   /** 연결이 끊긴 사람이 있어 멈춘 동안: 멈춘 단계에 남아 있던 시간 */
-  paused: { remainingMs: number } | null;
+  paused: { remainingMs: number; botRemainingMs: number | null } | null;
   /** 예약된 단계 전환 타이머 */
   timer: unknown;
   /** 타이머가 늦게 실행되어도 이미 지난 단계를 다시 전환하지 않도록 쓰는 번호 */
   timerToken: number;
+  /** AI 상대의 행동 타이머 (단계 전환 타이머와 따로 돈다) */
+  botTimer: unknown;
+  botToken: number;
 }

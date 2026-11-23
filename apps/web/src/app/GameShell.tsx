@@ -23,6 +23,7 @@ export function GameShell() {
       notice={state.notice}
       onCreate={() => session.navigate("create")}
       onJoin={() => session.navigate("join")}
+      onSolo={() => session.navigate("solo")}
     />
   );
 
@@ -40,6 +41,15 @@ export function GameShell() {
       case "create":
         return (
           <CreateRoomScreen
+            connected={connected}
+            onBack={() => session.navigate("home")}
+            onSubmit={session.createRoom}
+          />
+        );
+      case "solo":
+        return (
+          <CreateRoomScreen
+            solo
             connected={connected}
             onBack={() => session.navigate("home")}
             onSubmit={session.createRoom}
@@ -76,6 +86,7 @@ export function GameShell() {
             onLetter={session.submitLetter}
             onWord={session.submitWord}
             onRematch={session.dismissGame}
+            onRestart={session.startGame}
             onLeave={session.leaveRoom}
             onHome={session.goHome}
           />

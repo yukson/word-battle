@@ -27,6 +27,8 @@ interface Props {
   onLetter: (letter: string) => Promise<ClientResult<GameView>>;
   onWord: (word: string) => Promise<ClientResult<GameView>>;
   onRematch: () => void;
+  /** 혼자 연습하기: 대기실을 거치지 않고 바로 새 게임을 시작한다. */
+  onRestart: () => Promise<ClientResult<GameView>>;
   onLeave: () => Promise<ClientResult<EmptyPayload>>;
   onHome: () => void;
 }
@@ -44,6 +46,7 @@ export function GameScreen({
   onLetter,
   onWord,
   onRematch,
+  onRestart,
   onLeave,
   onHome,
 }: Props) {
@@ -55,6 +58,8 @@ export function GameScreen({
   const [confirmingLeave, setConfirmingLeave] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [leaveError, setLeaveError] = useState<string | null>(null);
+  const [restarting, setRestarting] = useState(false);
+  const solo = room.botDifficulty !== null;
 
   const nameOf = (playerId: string): string =>
     room.players.find((player) => player.playerId === playerId)?.nickname ?? nicknames[playerId] ?? "상대";
@@ -70,6 +75,18 @@ export function GameScreen({
       if (!result.ok) setLeaveError(result.error.message);
     } finally {
       setLeaving(false);
+    }
+  };
+
+  const restart = async (): Promise<void> => {
+    if (restarting || leaving) return;
+    setRestarting(true);
+    setLeaveError(null);
+    try {
+      const result = await onRestart();
+      if (!result.ok) setLeaveError(result.error.message);
+    } finally {
+      setRestarting(false);
     }
   };
 
@@ -90,7 +107,15 @@ export function GameScreen({
           <WordPhase game={game} mode={room.mode} remainingMs={remainingMs} connected={interactive} onSubmit={onWord} />
         );
       case "ROUND_RESULT":
-        return <RoundResultPhase game={game} myPlayerId={myPlayerId} nameOf={nameOf} remainingMs={remainingMs} />;
+        return (
+          <RoundResultPhase
+            game={game}
+            myPlayerId={myPlayerId}
+            nameOf={nameOf}
+            remainingMs={remainingMs}
+            opponentIsBot={solo}
+          />
+        );
       case "FINISHED":
         return (
           <FinalResult
@@ -100,6 +125,9 @@ export function GameScreen({
             roomClosed={roomClosed}
             closedNotice={closedNotice}
             leaving={leaving}
+            solo={room.botDifficulty === null ? null : { mode: room.mode, difficulty: room.botDifficulty }}
+            restarting={restarting || !connected}
+            onRestart={() => void restart()}
             onRematch={onRematch}
             onLeave={() => void leave()}
             onHome={onHome}
@@ -133,7 +161,7 @@ export function GameScreen({
         <div className="flex flex-col items-center gap-2 text-white">
           {confirmingLeave && (
             <p role="alert" className="text-center text-sm font-semibold">
-              지금 나가면 상대의 승리로 게임이 끝나요.
+              {solo ? "지금 나가면 이번 판은 기록되지 않고 끝나요." : "지금 나가면 상대의 승리로 게임이 끝나요."}
             </p>
           )}
           <div className="flex gap-4">

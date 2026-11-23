@@ -1,9 +1,12 @@
 // apps/web/src/features/game/FinalResult.tsx
 
-import { MAX_CONSECUTIVE_DRAWS, type GameView } from "@word-battle/shared";
+import { useEffect, useState } from "react";
+import { MAX_CONSECUTIVE_DRAWS, type BotDifficulty, type GameMode, type GameView } from "@word-battle/shared";
 import { Button } from "../../components/Button";
 import { ManuscriptCell } from "../../components/ManuscriptCell";
 import { Panel } from "../../components/Panel";
+import { formatRecord, recordSoloResult, type RecordedResult } from "../../lib/soloRecords";
+import { DIFFICULTY_INFO } from "../room/difficulties";
 import { ExampleWords } from "./ExampleWords";
 
 interface Props {
@@ -15,6 +18,11 @@ interface Props {
   /** 방이 닫힌 이유 안내 */
   closedNotice: string | null;
   leaving: boolean;
+  /** 혼자 연습하기면 모드와 AI 난이도 (기록을 남기고 바로 다시 하기를 보여 준다) */
+  solo: { mode: GameMode; difficulty: BotDifficulty } | null;
+  /** 다시 하기 요청 중이거나 연결이 끊겨 누를 수 없는 상태 */
+  restarting: boolean;
+  onRestart: () => void;
   onRematch: () => void;
   onLeave: () => void;
   onHome: () => void;
@@ -28,11 +36,26 @@ export function FinalResult({
   roomClosed,
   closedNotice,
   leaving,
+  solo,
+  restarting,
+  onRestart,
   onRematch,
   onLeave,
   onHome,
 }: Props) {
   const final = game.final;
+  const [recorded, setRecorded] = useState<RecordedResult | null>(null);
+
+  // 혼자 연습하기 결과를 이 기기에 한 번만 기록한다.
+  const soloMode = solo?.mode ?? null;
+  const soloDifficulty = solo?.difficulty ?? null;
+  const winnerId = final?.winnerPlayerId;
+  useEffect(() => {
+    if (!soloMode || !soloDifficulty || winnerId === undefined) return;
+    const outcome = winnerId === null ? "DRAW" : winnerId === myPlayerId ? "WIN" : "LOSS";
+    setRecorded(recordSoloResult(game.gameId, soloMode, soloDifficulty, outcome));
+  }, [game.gameId, soloMode, soloDifficulty, winnerId, myPlayerId]);
+
   if (!final) return null;
 
   const winner = final.winnerPlayerId;
@@ -42,7 +65,14 @@ export function FinalResult({
   let reason: string;
   switch (final.reason) {
     case "TARGET_SCORE":
-      reason = `${nameOf(winner ?? "")}님이 목표 점수 ${game.targetScore}점에 먼저 도달했어요.`;
+      if (solo) {
+        reason =
+          winner === myPlayerId
+            ? `목표 점수 ${game.targetScore}점에 먼저 도달했어요.`
+            : `AI가 목표 점수 ${game.targetScore}점에 먼저 도달했어요.`;
+      } else {
+        reason = `${nameOf(winner ?? "")}님이 목표 점수 ${game.targetScore}점에 먼저 도달했어요.`;
+      }
       break;
     case "CONSECUTIVE_DRAWS":
       reason = `무승부가 ${MAX_CONSECUTIVE_DRAWS}번 이어져서 지금까지의 점수로 승부를 정했어요.`;
@@ -94,10 +124,33 @@ export function FinalResult({
       </dl>
       <p className="-mt-3 text-sm text-ink/70">총 {final.totalRounds}라운드</p>
 
+      {solo && recorded && (
+        <div className="w-full rounded-md border-2 border-dashed border-ink/30 px-3 py-2.5 text-sm">
+          <p className="font-bold">
+            {DIFFICULTY_INFO[solo.difficulty].label} 전적 {formatRecord(recorded.record)}
+            {recorded.record.streak > 1 ? `, 지금 ${recorded.record.streak}연승` : ""}
+          </p>
+          {recorded.newBestStreak && recorded.record.bestStreak > 1 ? (
+            <p className="font-semibold text-cobalt">최고 연승 기록을 새로 썼어요!</p>
+          ) : (
+            <p className="text-ink/70">최고 {recorded.record.bestStreak}연승</p>
+          )}
+        </div>
+      )}
+
       {roomClosed ? (
         <div className="flex w-full flex-col gap-2">
           <p className="text-sm font-semibold">{closedNotice ?? "방이 닫혔어요."}</p>
           <Button onClick={onHome}>처음으로</Button>
+        </div>
+      ) : solo ? (
+        <div className="flex w-full flex-col gap-3">
+          <Button onClick={onRestart} disabled={leaving || restarting}>
+            다시 하기
+          </Button>
+          <Button variant="secondary" onClick={onLeave} disabled={leaving}>
+            {leaving ? "나가는 중…" : "그만하기"}
+          </Button>
         </div>
       ) : (
         <div className="flex w-full flex-col gap-3">

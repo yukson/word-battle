@@ -19,6 +19,7 @@ const TAG_STYLE: Record<TagTone, string> = {
 
 function statusOf(player: PlayerView): { tone: TagTone; label: string } {
   if (!player.connected) return { tone: "offline", label: "연결 끊김" };
+  if (player.isBot) return { tone: "ready", label: "AI" };
   if (player.isHost) return { tone: "host", label: "방장" };
   return player.ready ? { tone: "ready", label: "준비 완료" } : { tone: "waiting", label: "준비 중" };
 }
@@ -45,7 +46,7 @@ export function PlayerList({ players, myPlayerId }: Props) {
               <span className="block truncate text-lg font-extrabold">{player.nickname}</span>
               <span className="block text-sm text-ink/70">
                 {player.connected
-                  ? `${player.isHost ? "방장" : "참가자"}${isMe ? " · 나" : ""}`
+                  ? `${player.isHost ? "방장" : player.isBot ? "연습 상대" : "참가자"}${isMe ? " · 나" : ""}`
                   : "30초 안에 돌아오지 않으면 나간 것으로 처리돼요"}
               </span>
             </p>

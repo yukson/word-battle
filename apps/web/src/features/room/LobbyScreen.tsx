@@ -6,6 +6,7 @@ import { Button } from "../../components/Button";
 import { Panel } from "../../components/Panel";
 import { ScreenLayout } from "../../components/ScreenLayout";
 import type { ClientResult } from "../../lib/request";
+import { DIFFICULTY_INFO } from "./difficulties";
 import { MODE_INFO } from "./modes";
 import { PlayerList } from "./PlayerList";
 import { RoomCodeCells } from "./RoomCodeCells";
@@ -25,6 +26,7 @@ const COPY_FEEDBACK_MS = 2000;
 
 /** 방장 화면에서 시작 버튼 아래에 보여 줄 안내 */
 function hostHint(room: RoomSnapshot): string {
+  if (room.botDifficulty !== null) return "AI가 기다리고 있어요. 준비되면 시작하세요.";
   const guest = room.players.find((player) => !player.isHost);
   if (!guest) return "상대가 들어오면 시작할 수 있어요.";
   if (!guest.connected) return "상대의 연결이 끊어졌어요.";
@@ -36,6 +38,7 @@ function hostHint(room: RoomSnapshot): string {
 export function LobbyScreen({ room, myPlayerId, connected, onReady, onLeave, onStart }: Props) {
   const me = room.players.find((player) => player.playerId === myPlayerId);
   const amHost = me?.isHost ?? false;
+  const solo = room.botDifficulty !== null;
 
   const [copyState, setCopyState] = useState<CopyState>("idle");
   const [pending, setPending] = useState(false);
@@ -72,8 +75,8 @@ export function LobbyScreen({ room, myPlayerId, connected, onReady, onLeave, onS
   };
 
   const handleLeave = (): void => {
-    // 방장이 나가면 방이 닫히므로 한 번 더 확인한다.
-    if (amHost && !confirmingLeave) {
+    // 방장이 나가면 방이 닫혀 상대도 나가게 되므로 한 번 더 확인한다. 혼자 연습하기는 바로 나간다.
+    if (amHost && !solo && !confirmingLeave) {
       setConfirmingLeave(true);
       return;
     }
@@ -84,21 +87,23 @@ export function LobbyScreen({ room, myPlayerId, connected, onReady, onLeave, onS
   const disabled = !connected || pending;
 
   return (
-    <ScreenLayout title={room.status === "FINISHED" ? "재대결 준비" : "대기실"}>
-      <Panel className="flex flex-col items-center gap-4" labelledBy="room-code-heading">
-        <h2 id="room-code-heading" className="text-sm font-bold text-ink/70">
-          방 코드
-        </h2>
-        <RoomCodeCells code={room.roomCode} />
-        <Button variant="secondary" size="sm" fullWidth={false} onClick={() => void copyCode()}>
-          {copyState === "copied" ? "복사했어요" : "코드 복사"}
-        </Button>
-        {copyState === "failed" && (
-          <p role="alert" className="text-center text-sm font-semibold text-danger">
-            복사하지 못했어요. 코드를 직접 알려 주세요.
-          </p>
-        )}
-      </Panel>
+    <ScreenLayout title={solo ? "혼자 연습하기" : room.status === "FINISHED" ? "재대결 준비" : "대기실"}>
+      {!solo && (
+        <Panel className="flex flex-col items-center gap-4" labelledBy="room-code-heading">
+          <h2 id="room-code-heading" className="text-sm font-bold text-ink/70">
+            방 코드
+          </h2>
+          <RoomCodeCells code={room.roomCode} />
+          <Button variant="secondary" size="sm" fullWidth={false} onClick={() => void copyCode()}>
+            {copyState === "copied" ? "복사했어요" : "코드 복사"}
+          </Button>
+          {copyState === "failed" && (
+            <p role="alert" className="text-center text-sm font-semibold text-danger">
+              복사하지 못했어요. 코드를 직접 알려 주세요.
+            </p>
+          )}
+        </Panel>
+      )}
 
       <Panel className="flex flex-col gap-5" labelledBy="players-heading">
         <h2 id="players-heading" className="sr-only">
@@ -119,13 +124,19 @@ export function LobbyScreen({ room, myPlayerId, connected, onReady, onLeave, onS
             <dt className="text-ink/70">정답 힌트</dt>
             <dd className="text-base font-extrabold">{room.hintEnabled ? "켜짐" : "꺼짐"}</dd>
           </div>
+          {room.botDifficulty !== null && (
+            <div>
+              <dt className="text-ink/70">AI 난이도</dt>
+              <dd className="text-base font-extrabold">{DIFFICULTY_INFO[room.botDifficulty].label}</dd>
+            </div>
+          )}
         </dl>
 
         <div className="flex flex-col gap-2">
           {amHost ? (
             <>
               <Button disabled={disabled || !room.canStart} onClick={() => void run(onStart)}>
-                {pending ? "시작하는 중…" : "게임 시작"}
+                {pending ? "시작하는 중…" : solo ? "시작하기" : "게임 시작"}
               </Button>
               <p className="text-center text-sm text-ink/70">{hostHint(room)}</p>
             </>
@@ -167,7 +178,7 @@ export function LobbyScreen({ room, myPlayerId, connected, onReady, onLeave, onS
             onClick={handleLeave}
             className="text-white focus-visible:outline-white"
           >
-            {confirmingLeave ? "방 닫고 나가기" : "방 나가기"}
+            {solo ? "그만하기" : confirmingLeave ? "방 닫고 나가기" : "방 나가기"}
           </Button>
           {confirmingLeave && (
             <Button

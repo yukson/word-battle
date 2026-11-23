@@ -45,3 +45,7 @@ export const HINT_AFTER_MS = 15_000;
 
 /** 무승부 라운드 결과에서 보여 주는 정답 예시 단어 수 */
 export const DRAW_EXAMPLE_WORD_COUNT = 3;
+
+/** 혼자 연습하기(AI 상대) 난이도: 쉬움 / 보통 / 어려움 */
+export const BOT_DIFFICULTIES = ["EASY", "NORMAL", "HARD"] as const;
+export type BotDifficulty = (typeof BOT_DIFFICULTIES)[number];

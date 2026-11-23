@@ -8,6 +8,7 @@ import {
   type RoomStatus,
 } from "@word-battle/shared";
 import { DomainError } from "../errors";
+import type { RoomBot } from "../game/bot";
 import type { Game } from "../game/types";
 
 /** 서버 내부에서만 쓰는 플레이어 정보. 재접속 토큰은 해시로만 보관하고 스냅샷에 넣지 않는다. */
@@ -32,6 +33,8 @@ export interface Room {
   targetScore: number;
   /** 15초 정답 힌트 사용 여부 */
   hintEnabled: boolean;
+  /** 혼자 연습하기 방의 AI 상대. 친구와 대결하는 방이면 null. AI 는 항상 연결·준비 상태다. */
+  bot: RoomBot | null;
   status: RoomStatus;
   /** 항상 방장이 첫 번째, 게스트가 있으면 두 번째 */
   players: Player[];
@@ -47,6 +50,8 @@ export function createRoom(args: {
   targetScore: number;
   hintEnabled: boolean;
   host: Player;
+  /** 혼자 연습하기 방이면 AI 상대 자리 (게스트 자리에 앉는다) */
+  bot?: { player: Player; bot: RoomBot } | null;
 }): Room {
   return {
     roomCode: args.roomCode,
@@ -54,8 +59,9 @@ export function createRoom(args: {
     mode: args.mode,
     targetScore: args.targetScore,
     hintEnabled: args.hintEnabled,
+    bot: args.bot?.bot ?? null,
     status: "WAITING",
-    players: [args.host],
+    players: args.bot ? [args.host, args.bot.player] : [args.host],
     version: 1,
     game: null,
   };
@@ -67,6 +73,10 @@ export function findPlayer(room: Room, playerId: string): Player | undefined {
 
 export function isHost(room: Room, playerId: string): boolean {
   return room.hostPlayerId === playerId;
+}
+
+export function isBot(room: Room, playerId: string): boolean {
+  return room.bot?.playerId === playerId;
 }
 
 /** 게임이 진행 중이 아닌 방 (대기 중이거나 게임이 끝나 재대결을 기다리는 중) */
@@ -145,6 +155,7 @@ export function toSnapshot(room: Room): RoomSnapshot {
     mode: room.mode,
     targetScore: room.targetScore,
     hintEnabled: room.hintEnabled,
+    botDifficulty: room.bot?.difficulty ?? null,
     status: room.status,
     players: room.players.map((player) => ({
       playerId: player.playerId,
@@ -152,6 +163,7 @@ export function toSnapshot(room: Room): RoomSnapshot {
       isHost: isHost(room, player.playerId),
       ready: isHost(room, player.playerId) ? false : player.ready,
       connected: player.connected,
+      isBot: isBot(room, player.playerId),
       reconnectDeadline: player.reconnectDeadline,
     })),
     canStart: canStart(room),

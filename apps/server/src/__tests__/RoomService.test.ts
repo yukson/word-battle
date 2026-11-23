@@ -52,7 +52,7 @@ describe("방 생성", () => {
     expect(result.room.mode).toBe("EN");
     expect(result.room.targetScore).toBe(5);
     expect(result.room.players).toEqual([
-      { playerId: "player-1", nickname: "방장", isHost: true, ready: false, connected: true, reconnectDeadline: null },
+      { playerId: "player-1", nickname: "방장", isHost: true, ready: false, connected: true, isBot: false, reconnectDeadline: null },
     ]);
     expect(result.room.canStart).toBe(false);
   });

@@ -2,11 +2,13 @@
 
 import { useState, type FormEvent } from "react";
 import {
+  BOT_DIFFICULTIES,
   GAME_MODES,
   TARGET_SCORE_DEFAULT,
   TARGET_SCORE_MAX,
   TARGET_SCORE_MIN,
   createRoomSchema,
+  type BotDifficulty,
   type CreateRoomPayload,
   type GameMode,
   type RoomEntryResult,
@@ -17,10 +19,14 @@ import { Panel } from "../../components/Panel";
 import { ScreenLayout } from "../../components/ScreenLayout";
 import { TextField } from "../../components/TextField";
 import type { ClientResult } from "../../lib/request";
+import { formatRecord, readSoloRecord } from "../../lib/soloRecords";
+import { DIFFICULTY_INFO } from "./difficulties";
 import { issuesToFormErrors, serverErrorToFormErrors, type FormErrors } from "./formErrors";
 import { MODE_INFO } from "./modes";
 
 interface Props {
+  /** 혼자 연습하기: AI 난이도를 고르고, 만들면 바로 게임을 시작한다. */
+  solo?: boolean;
   connected: boolean;
   onBack: () => void;
   onSubmit: (payload: CreateRoomPayload) => Promise<ClientResult<RoomEntryResult>>;
@@ -29,12 +35,21 @@ interface Props {
 const STEPPER_BUTTON =
   "grid size-12 place-items-center rounded-md border-2 border-ink bg-paper text-2xl font-black shadow-[0_3px_0_var(--color-ink)] active:translate-y-0.5 active:shadow-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-cobalt disabled:cursor-not-allowed disabled:border-ink/30 disabled:text-ink/30 disabled:shadow-none";
 
-/** 방 생성 화면: 닉네임, 게임 모드, 목표 점수 */
-export function CreateRoomScreen({ connected, onBack, onSubmit }: Props) {
+/** 이 기기에 남은 모드·난이도 기록 한 줄 */
+function recordLine(mode: GameMode, difficulty: BotDifficulty): string {
+  const name = `${MODE_INFO[mode].label} ${DIFFICULTY_INFO[difficulty].label}`;
+  const record = readSoloRecord(mode, difficulty);
+  if (record.wins + record.losses + record.draws === 0) return `${name}: 아직 기록이 없어요.`;
+  return `${name}: ${formatRecord(record)}, 최고 ${record.bestStreak}연승`;
+}
+
+/** 방 생성 화면: 닉네임, 게임 모드, (혼자 연습하기면 AI 난이도), 목표 점수, 정답 힌트 */
+export function CreateRoomScreen({ solo = false, connected, onBack, onSubmit }: Props) {
   const [nickname, setNickname] = useState("");
   const [mode, setMode] = useState<GameMode | null>(null);
   const [targetScore, setTargetScore] = useState(TARGET_SCORE_DEFAULT);
   const [hintEnabled, setHintEnabled] = useState(false);
+  const [difficulty, setDifficulty] = useState<BotDifficulty>("NORMAL");
   const [errors, setErrors] = useState<FormErrors>({});
   const [pending, setPending] = useState(false);
 
@@ -52,7 +67,7 @@ export function CreateRoomScreen({ connected, onBack, onSubmit }: Props) {
     if (pending) return;
 
     // 서버와 같은 공용 스키마로 먼저 확인한다. 최종 판단은 서버가 한다.
-    const draft = { nickname, mode: mode ?? undefined, targetScore, hintEnabled };
+    const draft = { nickname, mode: mode ?? undefined, targetScore, hintEnabled, botDifficulty: solo ? difficulty : null };
     const checked = createRoomSchema.safeParse(draft);
     if (!checked.success) {
       setErrors(issuesToFormErrors(checked.error.issues));
@@ -70,7 +85,7 @@ export function CreateRoomScreen({ connected, onBack, onSubmit }: Props) {
   };
 
   return (
-    <ScreenLayout title="방 만들기" onBack={onBack}>
+    <ScreenLayout title={solo ? "혼자 연습하기" : "방 만들기"} onBack={onBack}>
       <Panel>
         <form noValidate onSubmit={(event) => void handleSubmit(event)} className="flex flex-col gap-6">
           <TextField
@@ -81,7 +96,7 @@ export function CreateRoomScreen({ connected, onBack, onSubmit }: Props) {
               setNickname(event.target.value);
               clearError("nickname");
             }}
-            placeholder="상대에게 보일 이름"
+            placeholder={solo ? "게임에 보일 이름" : "상대에게 보일 이름"}
             autoComplete="nickname"
             enterKeyHint="next"
             hint="1~10자로 입력해 주세요."
@@ -128,6 +143,34 @@ export function CreateRoomScreen({ connected, onBack, onSubmit }: Props) {
               </p>
             )}
           </fieldset>
+
+          {solo && (
+            <fieldset>
+              <legend className="text-sm font-bold">AI 난이도</legend>
+              <div className="mt-2 grid grid-cols-3 gap-2">
+                {BOT_DIFFICULTIES.map((value) => (
+                  <label
+                    key={value}
+                    className="cursor-pointer rounded-md border-2 border-ink bg-white px-2 py-3 text-center font-extrabold has-[:checked]:bg-signal-soft has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-cobalt"
+                  >
+                    <input
+                      type="radio"
+                      name="difficulty"
+                      value={value}
+                      checked={difficulty === value}
+                      onChange={() => setDifficulty(value)}
+                      className="sr-only"
+                    />
+                    {DIFFICULTY_INFO[value].label}
+                  </label>
+                ))}
+              </div>
+              <p className="mt-1.5 text-sm text-ink/70">{DIFFICULTY_INFO[difficulty].description}</p>
+              {mode && (
+                <p className="mt-1 text-sm font-semibold">{recordLine(mode, difficulty)}</p>
+              )}
+            </fieldset>
+          )}
 
           <fieldset>
             <legend className="text-sm font-bold">목표 점수</legend>
@@ -188,7 +231,7 @@ export function CreateRoomScreen({ connected, onBack, onSubmit }: Props) {
           )}
 
           <Button type="submit" disabled={!connected || pending}>
-            {pending ? "방을 만드는 중…" : "방 만들기"}
+            {solo ? (pending ? "준비하는 중…" : "시작하기") : pending ? "방을 만드는 중…" : "방 만들기"}
           </Button>
         </form>
       </Panel>

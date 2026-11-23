@@ -4,6 +4,7 @@
 각자 3초 안에 글자 하나를 몰래 고르면 두 글자가 공개되고, 그 글자로 시작하고 끝나는 단어를 30초 안에 먼저 제출한 사람이 1점을 얻습니다.
 
 - 모드: 영어 / 한글 자음 / 한글 모음
+- 혼자 연습하기: AI 상대와 같은 규칙으로 대결합니다. 난이도는 쉬움 / 보통 / 어려움이고, 난이도마다 AI가 아는 단어 범위(빈도 순위)와 답하는 속도, 놓치는 확률이 다릅니다. 전적과 최고 연승은 그 브라우저(localStorage)에만 저장됩니다.
 - 구성: React + Vite + Tailwind (apps/web), Node.js + Express + Socket.IO (apps/server), 공용 규칙·타입 (packages/shared), 사전 생성기 (packages/dictionary-builder)
 - 필요 환경: Node.js 22.13 이상
 
