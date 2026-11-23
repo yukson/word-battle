@@ -29,12 +29,18 @@ export function WordPhase({ game, mode, remainingMs, connected, onSubmit }: Prop
   const letters = game.letters;
   const timeUp = remainingMs <= 0;
 
-  // 새 라운드가 시작되면 입력과 오류를 비우고 입력 칸에 초점을 준다.
+  // 새 라운드가 시작되면 입력과 오류를 비운다.
   useEffect(() => {
     setWord("");
     setError(null);
-    inputRef.current?.focus();
   }, [game.roundId]);
+
+  // 단어 입력이 시작되거나, 연결이 끊겼다 돌아와 입력 칸이 다시 열리면 바로 칠 수 있게 초점을 준다.
+  // (입력 칸이 막혀 있는 동안에는 초점을 줄 수 없으므로 열린 뒤에 다시 준다.)
+  const inputOpen = !timeUp && connected && !game.paused;
+  useEffect(() => {
+    if (inputOpen) inputRef.current?.focus({ preventScroll: true });
+  }, [game.roundId, inputOpen]);
 
   if (!letters) return null;
 

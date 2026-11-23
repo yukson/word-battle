@@ -66,6 +66,7 @@ export function JoinRoomScreen({ connected, onBack, onSubmit }: Props) {
         <form noValidate onSubmit={(event) => void handleSubmit(event)} className="flex flex-col gap-6">
           <TextField
             label="방 코드"
+            autoFocus
             value={roomCode}
             onChange={(event) => {
               setRoomCode(cleanRoomCode(event.target.value));

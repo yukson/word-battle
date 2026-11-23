@@ -41,8 +41,13 @@ export function LetterPhase({ game, mode, remainingMs, connected, onSubmit }: Pr
   // 새 라운드(또는 다시 고르기)가 시작되면 오류를 지우고 키보드 입력 칸에 초점을 준다.
   useEffect(() => {
     setError(null);
-    if (prefersKeyboard()) inputRef.current?.focus();
   }, [game.roundId, game.letterRestart]);
+
+  // 연결이 끊겼다 돌아와 다시 고를 수 있게 되었을 때도 초점을 다시 준다.
+  const canChoose = myLetter === null && !timeUp && connected && !game.paused;
+  useEffect(() => {
+    if (canChoose && prefersKeyboard()) inputRef.current?.focus({ preventScroll: true });
+  }, [game.roundId, game.letterRestart, canChoose]);
 
   const submit = async (letter: string): Promise<void> => {
     if (locked) return;

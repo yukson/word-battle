@@ -75,6 +75,7 @@ export function CreateRoomScreen({ connected, onBack, onSubmit }: Props) {
         <form noValidate onSubmit={(event) => void handleSubmit(event)} className="flex flex-col gap-6">
           <TextField
             label="닉네임"
+            autoFocus
             value={nickname}
             onChange={(event) => {
               setNickname(event.target.value);
